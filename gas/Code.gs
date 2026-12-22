@@ -5,6 +5,7 @@
  * 最初に一度だけ、関数「setup」を実行してください。
  *
  * シート
+ *   授業 … 先生が作った授業コードと、その授業で出す問題（単元）
  *   算数 … 児童から届いた授業モードの記録（1試合ごとに1行）
  *   設定 … 先生用コード（B1）。ゲームの先生用画面で結果を読みこむときに入れる
  */
@@ -15,6 +16,7 @@ const SH_CONF = '設定';
 function setup() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   anzanSheet_();
+  lessonSheet_();
   let s = ss.getSheetByName(SH_CONF);
   if (!s) {
     s = ss.insertSheet(SH_CONF);
@@ -44,7 +46,9 @@ function doPost(e) {
   try { q = JSON.parse(e.postData.contents); } catch (_) { return out_({ ok: false, err: 'bad' }); }
   try {
     switch (q && q.a) {
+      case 'aget': return out_(aget_(q));
       case 'asend': return out_(asend_(q));
+      case 'amk': return out_(teacher_(q, amk_));
       case 'alist': return out_(teacher_(q, alist_));
       case 'adel': return out_(teacher_(q, adel_));
       default: return out_({ ok: false, err: 'bad' });
@@ -89,17 +93,70 @@ function anzanSheet_() {
   return s;
 }
 
-/** 授業コード（6けた）が正しい形かを調べる。作り方はゲーム側と同じ */
-function lessonOk_(c) {
-  c = String(c || '');
-  if (!/^\d{6}$/.test(c)) return false;
-  const body = c.slice(0, 5);
+/* 授業コード：5けたの数字＋打ち間違いを見つける1けた（ルーンの方法） */
+function luhn_(body) {
   let sum = 0;
-  for (let i = 0; i < 5; i++) { let d = Number(body[4 - i]); if (i % 2 === 0) { d *= 2; if (d > 9) d -= 9; } sum += d; }
-  if ((10 - sum % 10) % 10 !== Number(c[5])) return false;
-  const p = ((Number(body) - 12345) % 100000 + 100000) % 100000 * 17679 % 100000;
-  const set = p % 512;
-  return Math.floor(p / 512) < 195 && (set & 7) > 0 && (set >> 3) > 0;
+  for (let i = 0; i < body.length; i++) { let d = Number(body[body.length - 1 - i]); if (i % 2 === 0) { d *= 2; if (d > 9) d -= 9; } sum += d; }
+  return (10 - sum % 10) % 10;
+}
+
+const SH_LES = '授業';
+const L_HEAD = ['授業コード', '問題（単元ID）', '問題の名前', '作成日時'];
+function lessonSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let s = ss.getSheetByName(SH_LES);
+  if (!s) { s = ss.insertSheet(SH_LES); s.appendRow(L_HEAD); s.setFrozenRows(1); }
+  return s;
+}
+
+function lessons_() {
+  const v = lessonSheet_().getDataRange().getValues(), out = [];
+  for (let i = 1; i < v.length; i++) {
+    const k = String(v[i][0]).replace(/^'/, '').padStart(6, '0');
+    if (!/^\d{6}$/.test(k)) continue;
+    out.push({ k: k, u: String(v[i][1]).split(',').filter(function (x) { return /^[a-f][1-9]$/.test(x); }),
+      n: String(v[i][2]), t: v[i][3] instanceof Date ? Math.round(v[i][3].getTime() / 1000) : 0 });
+  }
+  return out;
+}
+
+/** 授業コード → 出す問題（単元IDの配列）。見つからなければ null */
+function lessonUnits_(c) {
+  c = String(c || '');
+  if (!/^\d{6}$/.test(c) || luhn_(c.slice(0, 5)) !== Number(c[5])) return null;
+  const cache = CacheService.getScriptCache(), hit = cache.get('L' + c);
+  if (hit) return hit.split(',');
+  const l = lessons_().filter(function (x) { return x.k === c; })[0];
+  if (!l || !l.u.length) return null;
+  cache.put('L' + c, l.u.join(','), 21600);
+  return l.u;
+}
+
+/** 児童：授業コードから出す問題を受け取る */
+function aget_(q) {
+  if (tooMany_('c')) return { ok: false, err: 'locked' };
+  const u = lessonUnits_(q.k);
+  if (!u) { miss_('c'); return { ok: false, err: 'code' }; }
+  return { ok: true, u: u };
+}
+
+/** 先生：出す問題を選んで授業コードを作る */
+function amk_(q) {
+  const u = (Array.isArray(q.u) ? q.u : []).map(String).filter(function (x, i, a) { return /^[a-f][1-9]$/.test(x) && a.indexOf(x) === i; }).slice(0, 40);
+  if (!u.length) return { ok: false, err: 'bad' };
+  const name = String(q.n || '').replace(/^[=+\-@]/, '').slice(0, 300);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const have = new Set(lessons_().map(function (x) { return x.k; }));
+    let code = '';
+    for (let n = 0; n < 50 && (!code || have.has(code)); n++) {
+      const body = String(Math.floor(Math.random() * 100000)).padStart(5, '0');
+      code = body + luhn_(body);
+    }
+    lessonSheet_().appendRow(["'" + code, u.join(','), name, new Date()]);
+    return { ok: true, code: code };
+  } finally { lock.releaseLock(); }
 }
 
 function avalid_(r) {
@@ -112,7 +169,7 @@ function avalid_(r) {
 
 function asend_(q) {
   if (tooMany_('c')) return { ok: false, err: 'locked' };
-  if (!lessonOk_(q.k)) { miss_('c'); return { ok: false, err: 'code' }; }
+  if (!lessonUnits_(q.k)) { miss_('c'); return { ok: false, err: 'code' }; }
   const recs = (Array.isArray(q.r) ? q.r : []).slice(0, 30).map(avalid_).filter(Boolean);
   if (recs.length) {
     const lock = LockService.getScriptLock();
@@ -141,7 +198,7 @@ function alist_() {
       t: x[3] instanceof Date ? Math.round(x[3].getTime() / 1000) : 0, lv: Number(x[4]), w: x[5] === '勝ち' ? 1 : 0,
       o: Number(x[6]), ng: Number(x[7]), m: Number(x[8]), tm: Number(x[9]), av: Number(x[10]), f: Number(x[11]) });
   }
-  return { ok: true, r: r };
+  return { ok: true, r: r, l: lessons_() };
 }
 
 function adel_(q) {

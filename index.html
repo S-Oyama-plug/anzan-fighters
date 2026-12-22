@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <title>あんざんファイターズ</title>
-<meta name="claude:search" content="暗算の答えを先に出したほうが攻撃できる、CPU対戦の算数バトルゲーム。基礎計算・分数の計算・その他の種類と小学1〜6年の学年を選んで始め、テンキーか4択で答える。CPUの強さは10段階。経験値で動物やロボのファイターが解放される。授業モードでは先生が作った6けたの授業コードで参加し、結果が先生用画面に集まる。計算ゲーム、算数格闘ゲーム。">
+<meta name="claude:search" content="暗算の答えを先に出したほうが攻撃できる、CPU対戦の算数バトルゲーム。基礎計算・分数の計算・その他の種類と小学1〜6年の学年を選んで始め、テンキーか4択で答える。CPUの強さは10段階。経験値で動物やロボのファイターが解放される。授業モードでは先生が単元を選んで作った6けたの授業コードで参加し、結果が先生用画面に集まる。計算ゲーム、算数格闘ゲーム。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
 <style>
@@ -138,6 +138,7 @@ table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;p
 
 <style>
 .code{font:400 clamp(44px,12vw,72px)/1.1 "Dela Gothic One",sans-serif;letter-spacing:.12em;margin:10px 0 2px}
+#tunits h4{margin:10px 0 6px;font-size:15px}#tunits label{display:flex;gap:10px;align-items:center;background:var(--soft);border-radius:12px;padding:6px 12px;min-height:48px;cursor:pointer}#tunits input{width:22px;height:22px;flex:none;accent-color:var(--ink)}#tunits label span{flex:1;font-size:14px;line-height:1.35}#tunits em{font-style:normal;font:400 17px/1.2 "Dela Gothic One",sans-serif;white-space:nowrap}#tunits .g{font-weight:800;color:#5b5480;font-size:12px;display:block}
 #tnew{background:#fff5c9;border-radius:14px;padding:6px 16px 12px;margin-top:12px}
 .tl{display:grid;gap:6px}.tl div{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--soft);border-radius:12px;padding:6px 12px}.tl b{font:400 22px/1.2 "Dela Gothic One",sans-serif;letter-spacing:.08em}.tl span{flex:1;font-size:14px}
 .tbar{display:flex;gap:8px 14px;flex-wrap:wrap;align-items:center}
@@ -145,16 +146,17 @@ table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;p
 </style>
 <div class="ov" id="teacher" hidden><div class="box sheet">
 <div class="tbar"><h2 style="margin:0">先生用：授業モード</h2><button id="tback" style="margin-left:auto">もどる</button></div>
+<div class="tbar" style="margin-top:12px"><label>先生用コード <input id="tkey" type="password" autocomplete="off" spellcheck="false"></label><button id="tload" class="go">読みこむ</button></div>
+<p class="note" id="tstat" role="status">計算用の受け取り口（スプレッドシートの「設定」シートのB1）の先生用コードを入れて「読みこむ」を押してください。</p>
 <h3>授業コードを作る</h3>
-<p class="note" style="margin-top:0">問題の種類と学年を選んで「コードを作る」を押してください。児童はこの6けたのコードと出席番号を入れて参加します。CPUの強さは児童が選びます。</p>
-<div class="chips" id="tcats"></div><div class="chips" id="tgrades" style="margin-top:8px"></div>
+<p class="note" style="margin-top:0">学年をしぼって、この授業で出したい問題にチェックを入れ、「コードを作る」を押してください。児童はこの6けたのコードと出席番号を入れて参加します。CPUの強さは児童が選びます。</p>
+<div class="chips" id="tgrades"></div><div id="tunits" style="margin-top:10px"></div>
 <p class="note" id="tunote"></p>
 <button id="tmk" class="go" style="width:100%;margin-top:6px">コードを作る</button>
 <div id="tnew" hidden><div class="code" id="tcode"></div><p id="tdesc" style="margin:0"></p></div>
 <h3>作ったコード</h3><div class="tl" id="tlist"></div><p class="note" id="tlnote"></p>
 <h3>結果を見る</h3>
-<div class="tbar"><label>先生用コード <input id="tkey" type="password" autocomplete="off" spellcheck="false"></label><label>授業コード <select id="tsel"></select></label><button id="tload" class="go">読みこむ</button></div>
-<p class="note" id="tstat" role="status"></p>
+<div class="tbar"><label>授業コード <select id="tsel"></select></label><button id="treload">最新にする</button></div>
 <div class="stats" id="tsum"></div>
 <div class="scroll"><table id="tres"><thead><tr><th>番号</th><th>回数</th><th>勝ち</th><th>勝った最高レベル</th><th>正解</th><th>正答率</th><th>平均の答える時間</th><th>最高連続</th><th>正解数の順位</th></tr></thead><tbody></tbody></table></div>
 <div class="row"><button id="tcsv">CSVをコピー</button></div>
@@ -325,25 +327,29 @@ let XP=store.get('xp',0);
 const unlocked=i=>XP>=CH[i].xp;
 const rankOf=x=>Math.floor(Math.sqrt(x/40))+1;
 const nextUnlock=()=>CH.find(c=>c.xp>XP);
-/* ===== 授業コード：種類（3ビット）と学年（6ビット）を6けたの数字に入れる ===== */
+/* ===== 授業コード：5けた＋打ち間違いを見つける1けた。出す問題は受け取り口に保存 ===== */
 const luhn=s=>{let sum=0;for(let i=0;i<s.length;i++){let d=+s[s.length-1-i];if(i%2===0){d*=2;if(d>9)d-=9}sum+=d}return(10-sum%10)%10};
-const CATB={k:1,f:2,o:4};
-function mkCode(cat,g){const set=cat.reduce((a,c)=>a|CATB[c],0)|g.reduce((a,x)=>a|1<<(x-1),0)<<3,p=R(0,194)*512+set,x=String((p*7919+12345)%100000).padStart(5,'0');return x+luhn(x)}
-function readCode(c){if(!/^\d{6}$/.test(c)||luhn(c.slice(0,5))!==+c[5])return null;const p=((+c.slice(0,5)-12345)%100000+100000)%100000*17679%100000,set=p%512;if(Math.floor(p/512)>=195||!(set&7)||!(set>>3))return null;
- return{cat:Object.keys(CATB).filter(k=>set&CATB[k]),g:[1,2,3,4,5,6].filter(x=>set>>3&1<<(x-1))}}
-const sel=()=>S.pm==='class'?(readCode(S.lc||'')||{cat:[],g:[]}):{cat:S.cat,g:S.g};
-const active=()=>{const c=sel();return U.filter(u=>c.g.includes(u.g)&&c.cat.includes(u.cat))};
-const selKey=()=>{const c=sel();return[...c.cat].sort().join('')+[...c.g].sort().join('')},bestKey=()=>selKey()+'-'+S.lv;
-const nameOf=c=>CAT.filter(x=>c.cat.includes(x[0])).map(x=>x[1]).join('・')+'／'+[...c.g].sort().map(g=>GN[g-1]).join('・');
-const selName=()=>nameOf(sel());
+const codeOk=c=>/^\d{6}$/.test(c)&&luhn(c.slice(0,5))===+c[5];
+const lessonOf=c=>store.get('lessons',{})[c]||null;
+const keepLesson=(c,u)=>{const m=store.get('lessons',{});m[c]={u};store.set('lessons',m)};
+const active=()=>{if(S.pm==='class'){const l=lessonOf(S.lc);return l?U.filter(u=>l.u.includes(u.id)):[]}return U.filter(u=>S.g.includes(u.g)&&S.cat.includes(u.cat))};
+const selKey=()=>S.pm==='class'?'L'+S.lc:[...S.cat].sort().join('')+[...S.g].sort().join(''),bestKey=()=>selKey()+'-'+S.lv;
+const unitsName=ids=>{const us=U.filter(u=>ids.includes(u.id));return!us.length?'':us.length<=2?us.map(u=>`${GN[u.g-1]}「${u.n}」`).join('と'):`${GN[us[0].g-1]}「${us[0].n}」ほか${us.length-1}種類`};
+const selName=()=>S.pm==='class'?`授業コード${S.lc}（${unitsName(lessonOf(S.lc)?.u||[])}）`:CAT.filter(x=>S.cat.includes(x[0])).map(x=>x[1]).join('・')+'／'+[...S.g].sort().map(g=>GN[g-1]).join('・');
+let LST='';
+async function lookLesson(){const c=S.lc;if(!codeOk(c)){LST='';return drawMenu()}if(!EP){LST=lessonOf(c)?'':'noep';return drawMenu()}
+ LST=lessonOf(c)?'':'wait';drawMenu();
+ try{const r=await api({a:'aget',k:c});if(c!==S.lc)return;if(r.ok){keepLesson(c,r.u);LST=''}else LST=r.err==='locked'?'locked':'ng'}catch{if(c!==S.lc)return;LST=lessonOf(c)?'':'net'}drawMenu()}
 const mmss=s=>`${Math.floor(s/60)}分${String(Math.round(s%60)).padStart(2,'0')}秒`;
 const save=()=>store.set('set',S);
 
 function drawMenu(){
  for(const b of $('pm').children)b.setAttribute('aria-pressed',b.dataset.p===S.pm);
  $('selfbox').hidden=S.pm!=='self';$('classbox').hidden=S.pm!=='class';
- if(S.pm==='class'){if($('lcode').value!==S.lc)$('lcode').value=S.lc;const lc=readCode(S.lc);
-  $('lmsg').textContent=!S.lc?'先生から聞いた6けたの授業コードを入れてください。':S.lc.length<6?'6けた入れてください。':!lc?'授業コードが正しくありません。もう一度確かめてください。':!S.lb?`「${nameOf(lc)}」の授業です。出席番号を選んでください。`:`「${nameOf(lc)}」の授業に、${S.lb}番で参加します。`+(EP?'結果は先生に送られます。':'')}
+  if(S.pm==='class'){if($('lcode').value!==S.lc)$('lcode').value=S.lc;const lc=lessonOf(S.lc);
+  $('lmsg').textContent=!S.lc?'先生から聞いた6けたの授業コードを入れてください。':S.lc.length<6?'6けた入れてください。':!codeOk(S.lc)?'授業コードが正しくありません。もう一度確かめてください。':
+   LST==='wait'?'授業コードを確かめています…':LST==='ng'?'この授業コードは見つかりません。先生に確かめてください。':LST==='locked'?'いまは確かめられません。しばらくしてから入れ直してください。':LST==='net'?'いまはつながりません。通信を確かめてください。':LST==='noep'||!lc?'この授業コードは、この端末では使えません。':
+   !S.lb?`${unitsName(lc.u)}の授業です。出席番号を選んでください。`:`${unitsName(lc.u)}の授業に、${S.lb}番で参加します。`+(EP?'結果は先生に送られます。':'')}
  $('cats').innerHTML=CAT.map(([k,n])=>`<button data-c="${k}" aria-pressed="${S.cat.includes(k)}">${n}</button>`).join('');
  $('grades').innerHTML=GN.map((n,i)=>`<button data-g="${i+1}" aria-pressed="${S.g.includes(i+1)}">${n}</button>`).join('');
  const us=active();
@@ -353,7 +359,7 @@ function drawMenu(){
  $('lvs').innerHTML=Array.from({length:10},(_,i)=>`<button data-l="${i+1}" aria-pressed="${S.lv===i+1}">${i+1}</button>`).join('');
  $('lvnote').textContent=['','とてもゆっくり。はじめての人に','ゆっくり','すこしゆっくり','ふつうより少しやさしい','ふつう','すこし速い','速い','とても速い','かなり速くて、ほとんど間違えない','さいきょう。ほぼ間違えない'][S.lv];
  for(const b of $('mode').children)b.setAttribute('aria-pressed',b.dataset.m===S.mode);
- const bt=store.get('best',{})[bestKey()];$('best').textContent=`いまの種類・学年・レベル${S.lv}の最速勝利：${bt?mmss(bt):'まだありません'}`;
+ const bt=store.get('best',{})[bestKey()];$('best').textContent=`${S.pm==='class'?'この授業':'いまの種類・学年'}・レベル${S.lv}の最速勝利：${bt?mmss(bt):'まだありません'}`;
  if(!unlocked(S.ch))S.ch=0;
  $('roster').innerHTML=CH.map((c,i)=>`<button data-c="${i}" aria-pressed="${S.ch===i}" ${unlocked(i)?'':'aria-disabled="true"'}><canvas width="168" height="168"></canvas><b>${unlocked(i)?esc(c.n):'？？？'}</b><small>${unlocked(i)?esc(c.k):`あと${c.xp-XP}XP`}</small></button>`).join('');
  [...$('roster').querySelectorAll('canvas')].forEach((cv,i)=>thumb(cv,CH[i],!unlocked(i)));
@@ -366,7 +372,7 @@ $('grades').onclick=e=>{const b=e.target.closest('button');if(!b)return;const g=
 $('pm').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.pm=b.dataset.p;drawMenu()};
 $('lban').innerHTML='<option value="">--</option>'+Array.from({length:45},(_,i)=>`<option>${i+1}</option>`).join('');$('lban').value=S.lb;
 $('lban').onchange=()=>{S.lb=$('lban').value;drawMenu()};
-$('lcode').oninput=()=>{const v=$('lcode').value.replace(/\D/g,'').slice(0,6);if(v!==$('lcode').value)$('lcode').value=v;S.lc=v;drawMenu()};
+$('lcode').oninput=()=>{const v=$('lcode').value.replace(/\D/g,'').slice(0,6);if(v!==$('lcode').value)$('lcode').value=v;S.lc=v;LST='';if(v.length===6)lookLesson();else drawMenu()};
 $('cats').onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=b.dataset.c;S.cat=S.cat.includes(c)?S.cat.filter(x=>x!==c):[...S.cat,c];drawMenu();$('cats').querySelector(`[data-c="${c}"]`).focus()};
 $('lvs').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.lv=+b.dataset.l;drawMenu();$('lvs').querySelector(`[data-l="${S.lv}"]`).focus()};
 $('mode').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.mode=b.dataset.m;drawMenu()};
@@ -390,26 +396,35 @@ async function flush(show){if(!EP||flushing)return;const qu=store.get('q',[]);if
 if(EP)setTimeout(()=>flush(false),1500);
 
 /* ===== 先生用 ===== */
-const TS={cat:['k'],g:[3]};let TR=[];
+const TS={g:[3],u:[]};let TR=[],TL=null;
 const tcodes=()=>store.get('codes',[]);
+const ddate=t=>{const d=new Date(t*1000);return`${d.getMonth()+1}月${d.getDate()}日 ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`};
+const lessonList=()=>TL?TL.map(l=>({code:l.k,u:l.u,d:l.t?ddate(l.t):''})).reverse():tcodes();
 function drawTeacher(){
- $('tcats').innerHTML=CAT.map(([k,n])=>`<button data-c="${k}" aria-pressed="${TS.cat.includes(k)}">${n}</button>`).join('');
  $('tgrades').innerHTML=GN.map((n,i)=>`<button data-g="${i+1}" aria-pressed="${TS.g.includes(i+1)}">${n}</button>`).join('');
- const n=U.filter(u=>TS.g.includes(u.g)&&TS.cat.includes(u.cat)).length;$('tunote').textContent=n?`${n}種類の問題が出ます。`:'この組み合わせには問題がありません。種類と学年を選び直してください。';$('tmk').disabled=!n;
- const list=tcodes();$('tlist').innerHTML=list.map(c=>{const s=readCode(c.code);return`<div><b>${esc(c.code)}</b><span>${s?esc(nameOf(s)):''}　${esc(c.d)}</span></div>`}).join('');
- $('tlnote').textContent=list.length?'このブラウザで作ったコードです（新しい順・最大30件）。':'まだ作っていません。';
+ const us=U.filter(u=>TS.g.includes(u.g));
+ $('tunits').innerHTML=CAT.filter(([k])=>us.some(u=>u.cat===k)).map(([k,n])=>`<h4>${n}</h4><div class="units">${us.filter(u=>u.cat===k).map(u=>`<label><input type="checkbox" data-u="${u.id}"${TS.u.includes(u.id)?' checked':''}><span><span class="g">${GN[u.g-1]}</span>${esc(u.n)}</span><em>${html(u.ex)}</em></label>`).join('')}</div>`).join('');
+ const n=TS.u.length;$('tunote').textContent=!TS.g.length?'学年を選ぶと、問題の一覧が出ます。':n?`${n}種類の問題を選んでいます。`:'出したい問題にチェックを入れてください。';
+ $('tmk').disabled=!n||!EP;if(!EP)$('tunote').textContent='受け取り口が設定されていないため、授業コードを作れません。';
+ const list=lessonList();$('tlist').innerHTML=list.map(c=>`<div><b>${esc(c.code)}</b><span>${esc(unitsName(c.u||[]))}　${esc(c.d)}</span></div>`).join('');
+ $('tlnote').textContent=list.length?(TL?'受け取り口に保存されている授業コードです（新しい順）。':'このブラウザで作ったコードです。先生用コードで読みこむと、ほかの端末で作ったコードも出ます。'):'まだ作っていません。';
  const cur=$('tsel').value,ks=[...new Set([...list.map(c=>c.code),...TR.map(r=>r.k)])];
- $('tsel').innerHTML=ks.map(k=>`<option value="${k}"${k===cur?' selected':''}>${k}${readCode(k)?'（'+esc(nameOf(readCode(k)))+'）':''}</option>`).join('')||'<option value="">--</option>';
+ $('tsel').innerHTML=ks.map(k=>{const l=list.find(c=>c.code===k);return`<option value="${k}"${k===cur?' selected':''}>${k}${l?'（'+esc(unitsName(l.u||[]))+'）':''}</option>`}).join('')||'<option value="">--</option>';
  tres()}
-$('tcats').onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=b.dataset.c;TS.cat=TS.cat.includes(c)?TS.cat.filter(x=>x!==c):[...TS.cat,c];drawTeacher()};
-$('tgrades').onclick=e=>{const b=e.target.closest('button');if(!b)return;const g=+b.dataset.g;TS.g=TS.g.includes(g)?TS.g.filter(x=>x!==g):[...TS.g,g].sort();drawTeacher()};
-$('tmk').onclick=()=>{const code=mkCode(TS.cat,TS.g),d=new Date(),dd=`${d.getMonth()+1}月${d.getDate()}日 ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;
- store.set('codes',[{code,d:dd},...tcodes().filter(c=>c.code!==code)].slice(0,30));$('tcode').textContent=code;$('tdesc').textContent=`${nameOf(readCode(code))}　児童に伝えてください。`;$('tnew').hidden=false;drawTeacher();$('tsel').value=code;tres()};
+$('tgrades').onclick=e=>{const b=e.target.closest('button');if(!b)return;const g=+b.dataset.g;if(TS.g.includes(g)){TS.g=TS.g.filter(x=>x!==g);TS.u=TS.u.filter(id=>U.find(u=>u.id===id).g!==g)}else TS.g=[...TS.g,g].sort();drawTeacher()};
+$('tunits').onchange=e=>{const id=e.target.dataset.u;if(!id)return;TS.u=e.target.checked?[...TS.u,id]:TS.u.filter(x=>x!==id);const n=TS.u.length;$('tunote').textContent=n?`${n}種類の問題を選んでいます。`:'出したい問題にチェックを入れてください。';$('tmk').disabled=!n||!EP};
+$('tmk').onclick=async()=>{const key=$('tkey').value.trim();if(!key){$('tunote').textContent='先に、上の欄に先生用コードを入れてください。';$('tkey').focus();return}
+ $('tmk').disabled=true;$('tunote').textContent='授業コードを作っています…';const u=U.filter(x=>TS.u.includes(x.id)).map(x=>x.id);
+ try{const r=await api({a:'amk',t:key,u,n:U.filter(x=>u.includes(x.id)).map(x=>GN[x.g-1]+x.n).join('、')});
+  if(!r.ok){$('tunote').textContent=r.err==='key'?'先生用コードが違います。':r.err==='locked'?'まちがいが続いたため、しばらく使えません。10分ほど待ってください。':'授業コードを作れませんでした。';$('tmk').disabled=false;return}
+  store.set('tkey',key);keepLesson(r.code,u);const d=new Date();store.set('codes',[{code:r.code,u,d:ddate(d.getTime()/1000)},...tcodes()].slice(0,30));if(TL)TL.push({k:r.code,u,t:Math.round(d.getTime()/1000)});
+  $('tcode').textContent=r.code;$('tdesc').textContent=`${unitsName(u)}　児童に伝えてください。`;$('tnew').hidden=false;drawTeacher();$('tsel').value=r.code;tres();$('tnew').scrollIntoView({block:'nearest'})}
+ catch{$('tunote').textContent='受け取り口につながりませんでした。';$('tmk').disabled=false}};
 async function tload(){if(!EP){$('tstat').textContent='受け取り口が設定されていないため、結果は見られません。';return}const key=$('tkey').value.trim();if(!key){$('tstat').textContent='先生用コードを入れてください。';return}
  $('tstat').textContent='読みこんでいます…';try{const r=await api({a:'alist',t:key});if(!r.ok){$('tstat').textContent=r.err==='key'?'先生用コードが違います。':r.err==='locked'?'まちがいが続いたため、しばらく開けません。10分ほど待ってください。':'読みこめませんでした。受け取り口のCode.gsが新しいものになっているか確かめてください。';return}
-  store.set('tkey',key);TR=r.r;const d=new Date();$('tstat').textContent=`${d.getHours()}時${String(d.getMinutes()).padStart(2,'0')}分に読みこみました。`;drawTeacher()}
+  store.set('tkey',key);TR=r.r;TL=r.l||[];for(const l of TL)keepLesson(l.k,l.u);const d=new Date();$('tstat').textContent=`${d.getHours()}時${String(d.getMinutes()).padStart(2,'0')}分に読みこみました。`;drawTeacher()}
  catch{$('tstat').textContent='受け取り口につながりませんでした。'}}
-$('tload').onclick=tload;$('tkey').onkeydown=e=>{if(e.key==='Enter')tload()};$('tsel').onchange=tres;
+$('tload').onclick=$('treload').onclick=tload;$('tkey').onkeydown=e=>{if(e.key==='Enter')tload()};$('tsel').onchange=tres;
 function tstats(){const k=$('tsel').value,rows=TR.filter(r=>r.k===k),by=new Map();for(const r of rows){if(!by.has(r.b))by.set(r.b,[]);by.get(r.b).push(r)}
  return[...by].sort((a,b)=>a[0]-b[0]).map(([b,a])=>{const o=a.reduce((s,r)=>s+r.o,0),ng=a.reduce((s,r)=>s+r.ng,0),wl=a.filter(r=>r.w).map(r=>r.lv);return{b,n:a.length,w:wl.length,top:wl.length?Math.max(...wl):0,o,ng,rate:o+ng?Math.round(100*o/(o+ng)):0,av:a.length?a.reduce((s,r)=>s+r.av,0)/a.length:0,m:Math.max(...a.map(r=>r.m))}})}
 function tres(){const st=tstats(),tb=$('tres').tBodies[0];tb.textContent='';
@@ -577,6 +592,6 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-prev)/
   if(G.flash>0){g.fillStyle=`rgba(255,255,255,${G.flash})`;g.fillRect(0,0,W,H);G.flash-=dt}}
  parts=parts.filter(p=>(p.l-=dt)>0);for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=600*dt;g.save();g.translate(p.x,p.y);g.rotate(p.a+T*5);g.globalAlpha=Math.min(1,p.l*3);g.fillStyle=p.c;g.fillRect(-p.r/2,-p.r/2,p.r,p.r*.7);g.restore()}
  g.restore()}
-drawMenu();route();requestAnimationFrame(frame);
+drawMenu();route();if(S.pm==='class'&&codeOk(S.lc||''))lookLesson();requestAnimationFrame(frame);
 }
 </script></body></html>
