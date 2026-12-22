@@ -506,7 +506,7 @@ $('tmk').onclick=async()=>{const key=$('tkey').value.trim();if(!key){$('tunote')
  $('tmk').disabled=true;$('tunote').textContent='授業コードを作っています…';const u=U.filter(x=>TS.u.includes(x.id)).map(x=>x.id);
  const ad=U.filter(x=>u.includes(x.id)).reduce((a,x)=>a+x.d,0)/u.length,hp=Math.round(12/ad*11*.8*(+$('thard').value||1)),info={u,m:TS.m,gn:TS.m==='grp'?TS.gn:1,tl:TS.tl};
  try{const r=await api({a:'amk',t:key,u,n:U.filter(x=>u.includes(x.id)).map(x=>GN[x.g-1]+x.n).join('、'),m:TS.m,gn:info.gn,tl:TS.tl,hp});
-  if(!r.ok){$('tunote').textContent=r.err==='key'?'先生用コードが違います。':r.err==='locked'?'まちがいが続いたため、しばらく使えません。10分ほど待ってください。':'授業コードを作れませんでした。';$('tmk').disabled=false;return}
+  if(!r.ok){$('tunote').textContent=r.err==='key'?'先生用コードが違います。':r.err==='locked'?'まちがいが続いたため、しばらく使えません。10分ほど待ってください。':r.err==='bad'?'授業コードを作れませんでした。受け取り口のプログラム（Code.gs）が古いようです。GitHubの最新の gas/Code.gs を貼り直し、新しいバージョンでデプロイしてください。':r.err==='server'?'授業コードを作れませんでした。受け取り口でエラーが起きました。Apps Scriptで setup を実行したか、スプレッドシートに「設定」シートがあるかを確かめてください。':'授業コードを作れませんでした。（理由：'+esc(String(r.err))+'）';$('tmk').disabled=false;return}
   store.set('tkey',key);keepLesson(r.code,info);const d=new Date();store.set('codes',[{code:r.code,...info,d:ddate(d.getTime()/1000)},...tcodes()].slice(0,30));if(TL)TL.push({k:r.code,...info,t:Math.round(d.getTime()/1000)});
   $('tcode').textContent=r.code;$('tdesc').textContent=`${formName(info)}・${unitsName(u)}　児童に伝えてください。`;$('tnew').hidden=false;$('tnewraid').hidden=!isRaid(info);$('tnewraid').dataset.raid=r.code;drawTeacher();$('tsel').value=r.code;tres();$('tnew').scrollIntoView({block:'nearest'})}
  catch{$('tunote').textContent='受け取り口につながりませんでした。';$('tmk').disabled=false}};

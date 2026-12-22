@@ -11,6 +11,9 @@
  *   設定 … 先生用コード（B1）。ゲームの先生用画面で結果を読みこむときに入れる
  */
 
+/** この受け取り口の版。ゲームが必要とする版と合っているかを確かめるのに使う */
+const VERSION = 3;
+
 const SH_CONF = '設定';
 
 /** 最初に一度だけ実行する。シートと先生用コードを作る */
@@ -39,7 +42,7 @@ function newCode_(n) {
 /* ---------- 受け取り ---------- */
 
 function doGet() {
-  return out_({ ok: true, app: 'anzan-fighters' });
+  return out_({ ok: true, app: 'anzan-fighters', v: VERSION });
 }
 
 function doPost(e) {
