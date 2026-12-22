@@ -1,389 +1,244 @@
 /**
- * あんざんファイターズ　授業モードの記録の受け取り口（Google Apps Script）
+ * あんざんファイターズ　受け取り口（Google Apps Script）
  *
- * 計算用の新しいスプレッドシートの「拡張機能 → Apps Script」に貼りつけて使います。
- * 最初に一度だけ、関数「setup」を実行してください。
+ * 計算用のスプレッドシートの「拡張機能 → Apps Script」に貼りつけて使います。
+ * はじめて使うときだけ、関数「setup」を実行してください。
+ *
+ * すること
+ *   ・友達との対戦と協力（部屋のようすはキャッシュに置き、シートには残さない）
+ *   ・記録（児童が記録コードを入れたときだけ、「記録」シートに1試合1行で残す）
  *
  * シート
- *   授業 … 先生が作った授業コードと、その授業で出す問題（単元）
- *   算数 … 児童から届いた授業モードの記録（1試合ごとに1行）
- *   ボス戦 … ボス戦が終わったときの一人ひとりの結果
- *   設定 … 先生用コード（B1）。ゲームの先生用画面で結果を読みこむときに入れる
+ *   記録コード … 先生が作った記録コード。作った日だけ使える
+ *   記録 … 届いた記録
+ *   設定 … 先生用コード（B1）
+ * 前の版の「授業」「算数」「ボス戦」シートは使いません。中身はそのまま残ります。
  */
 
-/** この受け取り口の版。ゲームが必要とする版と合っているかを確かめるのに使う */
-const VERSION = 3;
+/** この受け取り口の版。変えたら数を上げて、新しいバージョンでデプロイし直す */
+const VERSION = 5;
 
-const SH_CONF = '設定';
+const SH_CONF = '設定', SH_CODE = '記録コード', SH_REC = '記録';
+const C_HEAD = ['記録コード', '作成日時', 'メモ'];
+const R_HEAD = ['記録ID', '記録コード', '番号', '日時', '遊び方', '問題', '結果', 'といた問題', '自分でできた', 'まちがい', 'できるようになった', '平均の答える時間（秒）', '受信日時'];
 
-/** 最初に一度だけ実行する。シートと先生用コードを作る */
 function setup() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  anzanSheet_();
-  lessonSheet_();
+  sheet_(SH_CODE, C_HEAD); sheet_(SH_REC, R_HEAD);
   let s = ss.getSheetByName(SH_CONF);
   if (!s) {
+    const ch = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let key = '';
+    for (let i = 0; i < 10; i++) key += ch[Math.floor(Math.random() * ch.length)];
     s = ss.insertSheet(SH_CONF);
-    s.getRange('A1:B1').setValues([['先生用コード', newCode_(10)]]);
-    s.getRange('A2').setValue('ゲームの先生用画面で結果を読みこむときに入れるコードです。児童には教えないでください。変えるときはB1を書きかえます。');
+    s.getRange('A1:B1').setValues([['先生用コード', key]]);
+    s.getRange('A2').setValue('ゲームの先生用画面で入れるコードです。児童には教えないでください。変えるときはB1を書きかえます。');
   }
-  const blank = ss.getSheetByName('シート1') || ss.getSheetByName('Sheet1');
-  if (blank && blank.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(blank);
   Logger.log('準備ができました。「設定」シートのB1が先生用コードです。');
 }
-
-function newCode_(n) {
-  const ch = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 見まちがえやすい I O 0 1 は使わない
-  let s = '';
-  for (let i = 0; i < n; i++) s += ch[Math.floor(Math.random() * ch.length)];
+function sheet_(name, head) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let s = ss.getSheetByName(name);
+  if (!s) { s = ss.insertSheet(name); s.appendRow(head); s.setFrozenRows(1); }
   return s;
 }
 
-/* ---------- 受け取り ---------- */
-
-function doGet() {
-  return out_({ ok: true, app: 'anzan-fighters', v: VERSION });
-}
-
+function doGet() { return out_({ ok: true, app: 'anzan-fighters', v: VERSION }); }
 function doPost(e) {
   let q;
   try { q = JSON.parse(e.postData.contents); } catch (_) { return out_({ ok: false, err: 'bad' }); }
   try {
     switch (q && q.a) {
-      case 'aget': return out_(aget_(q));
-      case 'asend': return out_(asend_(q));
-      case 'amk': return out_(teacher_(q, amk_));
-      case 'rpoll': return out_(rpoll_(q));
-      case 'rstart': return out_(teacher_(q, rstart_));
-      case 'rstate': return out_(teacher_(q, rstate_));
-      case 'rreset': return out_(teacher_(q, rreset_));
-      case 'alist': return out_(teacher_(q, alist_));
-      case 'adel': return out_(teacher_(q, adel_));
-      default: return out_({ ok: false, err: 'bad' });
+      case 'rmk': return out_(rmk_(q));
+      case 'rjn': return out_(rjn_(q));
+      case 'rgo': return out_(rgo_(q));
+      case 'rpl': return out_(rpl_(q));
+      case 'rlv': return out_(rlv_(q));
+      case 'send': return out_(send_(q));
+      case 'chk': return out_(codeOk_(q.k) ? { ok: true } : badCode_());
+      case 'cmk': return out_(teacher_(q, cmk_));
+      case 'list': return out_(teacher_(q, list_));
+      default: return out_({ ok: false, err: 'bad', v: VERSION });
     }
-  } catch (err) {
-    console.error(err);
-    return out_({ ok: false, err: 'server' });
-  }
+  } catch (err) { console.error(err); return out_({ ok: false, err: 'server' }); }
+}
+function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function int_(v, a, b) { return typeof v === 'number' && Math.floor(v) === v && v >= a && v <= b; }
+function cache_() { return CacheService.getScriptCache(); }
+function locked_(f) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try { return f(); } finally { lock.releaseLock(); }
 }
 
-function out_(o) {
-  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
-}
+/* ---------- 先生用コード・記録コード ---------- */
 
+function tooMany_(kind) { return Number(cache_().get('miss_' + kind) || 0) >= (kind === 't' ? 10 : 300); }
+function miss_(kind) { const k = 'miss_' + kind; cache_().put(k, String(Number(cache_().get(k) || 0) + 1), 600); }
 function teacher_(q, f) {
   if (tooMany_('t')) return { ok: false, err: 'locked' };
   const key = String(SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH_CONF).getRange('B1').getValue()).trim();
   if (!key || String(q.t || '').trim() !== key) { miss_('t'); Utilities.sleep(800); return { ok: false, err: 'key' }; }
   return f(q);
 }
-
-function int_(v, a, b) { return typeof v === 'number' && Math.floor(v) === v && v >= a && v <= b; }
-
-/** まちがったコードが続いたら10分止める */
-function tooMany_(kind) {
-  return Number(CacheService.getScriptCache().get('miss_' + kind) || 0) >= (kind === 't' ? 10 : 300);
+function day_(d) { return Utilities.formatDate(d, 'Asia/Tokyo', 'yyyy-MM-dd'); }
+function codes_() {
+  return sheet_(SH_CODE, C_HEAD).getDataRange().getValues().slice(1).map(function (x) {
+    return { k: String(x[0]).replace(/^'/, '').padStart(5, '0'), d: x[1] instanceof Date ? x[1] : new Date(0), n: String(x[2] || '') };
+  });
 }
-function miss_(kind) {
-  const c = CacheService.getScriptCache(), k = 'miss_' + kind;
-  c.put(k, String(Number(c.get(k) || 0) + 1), 600);
+/** 記録コードは、作った日の間だけ使える */
+function codeOk_(k) {
+  k = String(k || '');
+  if (!/^\d{5}$/.test(k) || tooMany_('c')) return false;
+  const today = day_(new Date()), hit = cache_().get('C' + k);
+  if (hit) return hit === today;
+  if (!codes_().some(function (c) { return c.k === k && day_(c.d) === today; })) return false;
+  cache_().put('C' + k, today, 21600);
+  return true;
 }
-
-/* ---------- 授業モードの記録 ---------- */
-
-const SH_ANZAN = '算数';
-const A_HEAD = ['記録ID', '授業コード', '番号', '日時', 'CPUレベル', '勝敗', '正解', 'まちがい', '最高連続', 'タイム（秒）', '平均の答える時間（秒）', 'ファイター', '受信日時'];
-
-function anzanSheet_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let s = ss.getSheetByName(SH_ANZAN);
-  if (!s) { s = ss.insertSheet(SH_ANZAN); s.appendRow(A_HEAD); s.setFrozenRows(1); }
-  return s;
-}
-
-/* 授業コード：5けたの数字＋打ち間違いを見つける1けた（ルーンの方法） */
-function luhn_(body) {
-  let sum = 0;
-  for (let i = 0; i < body.length; i++) { let d = Number(body[body.length - 1 - i]); if (i % 2 === 0) { d *= 2; if (d > 9) d -= 9; } sum += d; }
-  return (10 - sum % 10) % 10;
+function badCode_() { miss_('c'); return { ok: false, err: 'code' }; }
+function cmk_(q) {
+  return locked_(function () {
+    const have = new Set(codes_().map(function (c) { return c.k; }));
+    let k = '';
+    do { k = String(Math.floor(Math.random() * 100000)).padStart(5, '0'); } while (have.has(k));
+    const now = new Date();
+    sheet_(SH_CODE, C_HEAD).appendRow(["'" + k, now, String(q.n || '').replace(/^[=+\-@]+/, '').slice(0, 40)]);
+    cache_().put('C' + k, day_(now), 21600);
+    return { ok: true, k: k };
+  });
 }
 
-const SH_LES = '授業';
-const L_HEAD = ['授業コード', '問題（単元ID）', '問題の名前', '作成日時', '授業の形', 'グループの数', '制限時間（秒）', 'ボスの体力（1人1分あたり）'];
-const FORMS = { cpu: 'CPUと対戦', all: 'みんなでボス', grp: 'グループでボス' };
-function lessonSheet_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let s = ss.getSheetByName(SH_LES);
-  if (!s) { s = ss.insertSheet(SH_LES); s.appendRow(L_HEAD); s.setFrozenRows(1); }
-  return s;
-}
+/* ---------- 記録 ---------- */
 
-function lessons_() {
-  const v = lessonSheet_().getDataRange().getValues(), out = [];
-  for (let i = 1; i < v.length; i++) {
-    const k = String(v[i][0]).replace(/^'/, '').padStart(6, '0');
-    if (!/^\d{6}$/.test(k)) continue;
-    const m = keyOf_(FORMS, v[i][4]) || 'cpu';
-    out.push({ k: k, u: String(v[i][1]).split(',').filter(function (x) { return /^[a-f][1-9]$/.test(x); }),
-      n: String(v[i][2]), t: v[i][3] instanceof Date ? Math.round(v[i][3].getTime() / 1000) : 0,
-      m: m, gn: Number(v[i][5]) || 1, tl: Number(v[i][6]) || 300, hp: Number(v[i][7]) || 60 });
-  }
-  return out;
+const PLAY = { s: 'ひとりで', v: '対戦', c: '協力' }, WIN = ['負け', '勝ち', 'ひきわけ'];
+function valid_(r) {
+  return r && typeof r === 'object' && /^[0-9a-z]{6,24}$/.test(r.i) && int_(r.b, 1, 45) && int_(r.t, 1.5e9, 4e9) && PLAY[r.m] &&
+    typeof r.u === 'string' && /^[1-6]年[ぁ-んァ-ヶー一-龠・（）□]{0,30}$/.test(r.u) && int_(r.w, 0, 2) && int_(r.n, 0, 500) && int_(r.o, 0, 500) &&
+    int_(r.x, 0, 999) && int_(r.c, 0, 500) && typeof r.av === 'number' && r.av >= 0 && r.av <= 999;
 }
-
-/** 授業コード → 授業の中身 {u, m, gn, tl, hp}。見つからなければ null */
-function lessonInfo_(c) {
-  c = String(c || '');
-  if (!/^\d{6}$/.test(c) || luhn_(c.slice(0, 5)) !== Number(c[5])) return null;
-  const cache = CacheService.getScriptCache(), hit = cache.get('L' + c);
-  if (hit) return JSON.parse(hit);
-  const l = lessons_().filter(function (x) { return x.k === c; })[0];
-  if (!l || !l.u.length) return null;
-  const info = { u: l.u, m: l.m, gn: l.gn, tl: l.tl, hp: l.hp };
-  cache.put('L' + c, JSON.stringify(info), 21600);
-  return info;
-}
-
-/** 児童：授業コードから出す問題を受け取る */
-function aget_(q) {
-  if (tooMany_('c')) return { ok: false, err: 'locked' };
-  const l = lessonInfo_(q.k);
-  if (!l) { miss_('c'); return { ok: false, err: 'code' }; }
-  return { ok: true, u: l.u, m: l.m, gn: l.gn, tl: l.tl };
-}
-
-/** 先生：出す問題を選んで授業コードを作る */
-function amk_(q) {
-  const u = (Array.isArray(q.u) ? q.u : []).map(String).filter(function (x, i, a) { return /^[a-f][1-9]$/.test(x) && a.indexOf(x) === i; }).slice(0, 40);
-  if (!u.length) return { ok: false, err: 'bad' };
-  const name = String(q.n || '').replace(/^[=+\-@]/, '').slice(0, 300);
-  const m = FORMS[q.m] ? q.m : 'cpu';
-  const gn = m === 'grp' ? Math.min(10, Math.max(2, Math.floor(Number(q.gn)) || 4)) : 1;
-  const tl = Math.min(1200, Math.max(60, Math.floor(Number(q.tl)) || 300));
-  const hp = Math.min(500, Math.max(10, Math.floor(Number(q.hp)) || 60));
-  const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
-  try {
-    const have = new Set(lessons_().map(function (x) { return x.k; }));
-    let code = '';
-    for (let n = 0; n < 50 && (!code || have.has(code)); n++) {
-      const body = String(Math.floor(Math.random() * 100000)).padStart(5, '0');
-      code = body + luhn_(body);
-    }
-    lessonSheet_().appendRow(["'" + code, u.join(','), name, new Date(), FORMS[m], gn, tl, hp]);
-    return { ok: true, code: code };
-  } finally { lock.releaseLock(); }
-}
-
-function avalid_(r) {
-  if (!r || typeof r !== 'object') return null;
-  if (!/^[0-9a-z]{6,20}$/.test(r.i) || !int_(r.b, 1, 45) || !int_(r.t, 1.5e9, 4e9) || !int_(r.lv, 1, 10) || !int_(r.w, 0, 1) ||
-    !int_(r.o, 0, 300) || !int_(r.ng, 0, 300) || !int_(r.m, 0, 300) || !int_(r.tm, 0, 7200) ||
-    typeof r.av !== 'number' || !(r.av >= 0 && r.av <= 120) || !int_(r.f, 0, 30)) return null;
-  return { i: r.i, b: r.b, t: r.t, lv: r.lv, w: r.w, o: r.o, ng: r.ng, m: r.m, tm: r.tm, av: Math.round(r.av * 10) / 10, f: r.f };
-}
-
-function asend_(q) {
-  if (tooMany_('c')) return { ok: false, err: 'locked' };
-  if (!lessonInfo_(q.k)) { miss_('c'); return { ok: false, err: 'code' }; }
-  const recs = (Array.isArray(q.r) ? q.r : []).slice(0, 30).map(avalid_).filter(Boolean);
-  if (recs.length) {
-    const lock = LockService.getScriptLock();
-    lock.waitLock(20000);
-    try {
-      const sh = anzanSheet_(), last = sh.getLastRow();
-      const have = new Set(last > 1 ? sh.getRange(2, 1, last - 1, 1).getValues().map(function (x) { return String(x[0]); }) : []);
-      const now = new Date(), rows = [];
-      recs.forEach(function (r) {
-        if (have.has(r.i)) return;
-        have.add(r.i);
-        rows.push([r.i, "'" + q.k, r.b, new Date(r.t * 1000), r.lv, r.w ? '勝ち' : '負け', r.o, r.ng, r.m, r.tm, r.av, r.f, now]);
-      });
-      if (rows.length) sh.getRange(last + 1, 1, rows.length, A_HEAD.length).setValues(rows);
-    } finally { lock.releaseLock(); }
-  }
+function send_(q) {
+  if (!codeOk_(q.k)) return badCode_();
+  const recs = (Array.isArray(q.r) ? q.r : []).slice(0, 30).filter(valid_);
+  if (recs.length) locked_(function () {
+    const sh = sheet_(SH_REC, R_HEAD), last = sh.getLastRow();
+    const have = new Set(last > 1 ? sh.getRange(2, 1, last - 1, 1).getValues().map(function (x) { return String(x[0]); }) : []);
+    const now = new Date(), rows = [];
+    recs.forEach(function (r) {
+      if (have.has(r.i)) return;
+      have.add(r.i);
+      rows.push([r.i, "'" + q.k, r.b, new Date(r.t * 1000), PLAY[r.m], r.u, WIN[r.w], r.n, r.o, r.x, r.c, Math.round(r.av * 10) / 10, now]);
+    });
+    if (rows.length) sh.getRange(last + 1, 1, rows.length, R_HEAD.length).setValues(rows);
+  });
   return { ok: true, ids: recs.map(function (r) { return r.i; }) };
 }
-
-function alist_() {
-  const v = anzanSheet_().getDataRange().getValues(), r = [];
-  for (let i = 1; i < v.length; i++) {
-    const x = v[i];
-    if (!x[0]) continue;
-    r.push({ i: String(x[0]), k: String(x[1]).replace(/^'/, '').padStart(6, '0'), b: Number(x[2]),
-      t: x[3] instanceof Date ? Math.round(x[3].getTime() / 1000) : 0, lv: Number(x[4]), w: x[5] === '勝ち' ? 1 : 0,
-      o: Number(x[6]), ng: Number(x[7]), m: Number(x[8]), tm: Number(x[9]), av: Number(x[10]), f: Number(x[11]) });
-  }
-  return { ok: true, r: r, l: lessons_(), rr: raidRows_() };
+/** 先生：記録コードの一覧と、選んだコードの記録 */
+function list_(q) {
+  const cs = codes_().slice(-60).reverse().map(function (c) { return { k: c.k, t: Math.round(c.d.getTime() / 1000), n: c.n }; });
+  const k = String(q.k || (cs[0] ? cs[0].k : ''));
+  const r = sheet_(SH_REC, R_HEAD).getDataRange().getValues().slice(1).filter(function (x) { return String(x[1]).replace(/^'/, '').padStart(5, '0') === k; })
+    .map(function (x) { return { b: Number(x[2]), m: x[4], u: x[5], w: x[6], n: Number(x[7]), o: Number(x[8]), x: Number(x[9]), c: Number(x[10]), av: Number(x[11]) }; });
+  return { ok: true, cs: cs, k: k, r: r };
 }
 
-function adel_(q) {
-  const ids = new Set((Array.isArray(q.ids) ? q.ids : []).map(String));
-  const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
-  try {
-    const sh = anzanSheet_(), v = sh.getDataRange().getValues();
-    const keep = v.filter(function (x, i) { return i === 0 || !ids.has(String(x[0])); });
-    const n = v.length - keep.length;
-    if (n) { sh.getRange(1, 1, v.length, A_HEAD.length).clearContent(); sh.getRange(1, 1, keep.length, A_HEAD.length).setValues(keep); }
-    return { ok: true, deleted: n };
-  } finally { lock.releaseLock(); }
+/* ---------- 部屋（対戦・協力） ----------
+ * 部屋の情報 M（人・始まりの時刻）は、入る・始めるときだけ書きかえる。
+ * 戦いの間は、一人ひとりが自分の P だけを書き、みんなの P を読む。順番待ちがないので、たくさんの部屋が同時に動く。 */
+
+const LIFE = 3600, LEAD = 7000, GONE = 25000;
+function mget_(k) { const v = /^\d{4}$/.test(String(k)) ? cache_().get('M' + k) : null; return v ? JSON.parse(v) : null; }
+function mput_(k, m) { cache_().put('M' + k, JSON.stringify(m), LIFE); }
+function pkey_(k, m, i) { return 'P' + k + '_' + m.g + '_' + i; }
+/** 見た目（キャラクターの番号とコスチューム）だけを受け取る。名前は受け取らない */
+function look_(p) {
+  p = p || {};
+  return { f: int_(p.f, 0, 30) ? p.f : 0, c: (Array.isArray(p.c) ? p.c : []).slice(0, 4).filter(function (x) { return x && /^[a-z]\d$/.test(x.id) && int_(x.s, 1, 3); }).map(function (x) { return { id: x.id, s: x.s }; }) };
 }
+function pid_(q) { return /^[0-9a-z]{6,24}$/.test(q.p) ? q.p : null; }
 
-/* ---------- ボス戦（みんなでボス・グループでボス） ----------
- * 戦いのようすはキャッシュに置き、終わったときの結果だけを「ボス戦」シートに書く。
- * 児童の端末は数秒ごとに、その間に与えたダメージを送り、ボスの残りの体力を受け取る。 */
-
-const SH_RAID = 'ボス戦';
-const R_HEAD = ['授業コード', '番号', 'グループ', 'ダメージ', '正解', 'まちがい', '結果', '日時'];
-
-function raidSheet_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let s = ss.getSheetByName(SH_RAID);
-  if (!s) { s = ss.insertSheet(SH_RAID); s.appendRow(R_HEAD); s.setFrozenRows(1); }
-  return s;
-}
-function raidRows_() {
-  const v = raidSheet_().getDataRange().getValues(), r = [];
-  for (let i = 1; i < v.length; i++) {
-    const x = v[i];
-    if (!x[0]) continue;
-    r.push({ k: String(x[0]).replace(/^'/, '').padStart(6, '0'), b: Number(x[1]), g: Number(x[2]), d: Number(x[3]), o: Number(x[4]), ng: Number(x[5]),
-      w: x[6] === '勝ち' ? 1 : 0, t: x[7] instanceof Date ? Math.round(x[7].getTime() / 1000) : 0 });
-  }
-  return r;
-}
-
-function rload_(k) { const v = CacheService.getScriptCache().get('R' + k); return v ? JSON.parse(v) : null; }
-function rsave_(k, s) { CacheService.getScriptCache().put('R' + k, JSON.stringify(s), 21600); }
-function rnew_() { return { st: 'wait', pl: {}, g: {} }; }
-
-/** 時間切れ、または全部のボスを倒したら終わりにして、結果をシートに書く */
-function rtick_(k, s) {
-  if (s.st !== 'run') return;
-  const gs = Object.keys(s.g);
-  const allDown = gs.length && gs.every(function (g) { return s.g[g].hp <= 0; });
-  if (Date.now() < s.t0 + s.tl * 1000 && !allDown) return;
-  s.st = 'end';
-  s.te = Date.now();
-  const now = new Date(), rows = [];
-  Object.keys(s.pl).forEach(function (b) {
-    const p = s.pl[b];
-    if (!p.g) return;
-    rows.push(["'" + k, Number(b), p.g, p.d, p.o, p.ng, s.g[p.g].hp <= 0 ? '勝ち' : '負け', now]);
-  });
-  if (rows.length) { const sh = raidSheet_(); sh.getRange(sh.getLastRow() + 1, 1, rows.length, R_HEAD.length).setValues(rows); }
-}
-
-function rleft_(s) { return s.st === 'run' ? Math.max(0, Math.round((s.t0 + s.tl * 1000 - Date.now()) / 1000)) : s.st === 'wait' ? s.tl || 0 : 0; }
-
-function rgroups_(s) {
-  return Object.keys(s.g).map(function (g) {
-    const n = Object.keys(s.pl).filter(function (b) { return String(s.pl[b].g) === g; }).length;
-    return { g: Number(g), hp: s.g[g].hp, max: s.g[g].max, n: n, dn: s.g[g].dn || 0 };
+function rmk_(q) {
+  const p = pid_(q);
+  if (!p || (q.m !== 'v' && q.m !== 'c') || !int_(q.tl, 60, 600) || !int_(q.bl, 1, 3)) return { ok: false, err: 'bad' };
+  return locked_(function () {
+    let k = '', n = 0;
+    do { k = String(1000 + Math.floor(Math.random() * 9000)); } while (cache_().get('M' + k) && ++n < 50);
+    const m = { m: q.m, tl: q.tl, bl: q.bl, st: 'wait', t0: 0, g: 1, pl: [Object.assign({ p: p }, look_(q.l))] };
+    mput_(k, m);
+    return { ok: true, v: VERSION, k: k, i: 0, m: m.m, tl: m.tl, bl: m.bl, g: m.g };
   });
 }
-
-/** これまでの記録から、1分あたりの正解の数（力の目安）を出す */
-function strength_() {
-  const v = anzanSheet_().getDataRange().getValues(), o = {}, t = {};
-  for (let i = 1; i < v.length; i++) { const b = v[i][2]; o[b] = (o[b] || 0) + Number(v[i][6]); t[b] = (t[b] || 0) + Number(v[i][9]); }
-  const out = {};
-  Object.keys(o).forEach(function (b) { if (t[b] > 0) out[b] = o[b] / (t[b] / 60); });
-  return out;
+function over_(k, m) {
+  if (m.st !== 'run') return false;
+  if (Date.now() > m.t0 + m.tl * 1000 + 20000) return true;
+  const all = players_(k, m);
+  return Date.now() > m.t0 && all.every(function (x) { return x.fin === 2 || x.gone; });
 }
-
-/** 児童：参加・ダメージの報告・ようすの受け取りを1回でする */
-function rpoll_(q) {
-  if (tooMany_('c')) return { ok: false, err: 'locked' };
-  const L = lessonInfo_(q.k);
-  if (!L || L.m === 'cpu') { miss_('c'); return { ok: false, err: 'code' }; }
-  if (!int_(q.b, 1, 45)) return { ok: false, err: 'bad' };
-  const k = String(q.k), b = String(q.b);
-  const o = int_(q.o, 0, 30) ? q.o : 0, ng = int_(q.ng, 0, 60) ? q.ng : 0;
-  const d = typeof q.d === 'number' && q.d >= 0 ? Math.min(Math.floor(q.d), o * 20) : 0;
-  const lock = LockService.getScriptLock();
-  lock.waitLock(15000);
-  try {
-    const s = rload_(k) || rnew_();
-    s.tl = s.tl || L.tl;
-    rtick_(k, s);
-    let p = s.pl[b];
-    if (!p) {
-      p = s.pl[b] = { g: 0, d: 0, o: 0, ng: 0, f: int_(q.f, 0, 30) ? q.f : 0 };
-      if (s.st === 'run') {
-        // 途中から入った人は、人数がいちばん少ないグループへ。その分ボスの体力を足す
-        const gs = rgroups_(s).sort(function (a, c) { return a.n - c.n; });
-        p.g = gs[0].g;
-        const add = Math.round(L.hp * rleft_(s) / 60);
-        s.g[p.g].hp += add; s.g[p.g].max += add;
-      }
+function rjn_(q) {
+  const p = pid_(q);
+  if (!p) return { ok: false, err: 'bad' };
+  if (!mget_(q.k)) return { ok: false, err: 'none' };
+  return locked_(function () {
+    const k = String(q.k), m = mget_(k);
+    if (!m) return { ok: false, err: 'none' };
+    if (over_(k, m)) { m.st = 'wait'; m.g++; m.pl = []; }
+    let i = m.pl.findIndex(function (x) { return x.p === p; });
+    if (i < 0) {
+      if (m.st !== 'wait') return { ok: false, err: 'busy' };
+      if (m.pl.length) { const s = players_(k, m); m.pl = m.pl.filter(function (x, j) { return !s[j].gone; }); if (s.some(function (x) { return x.gone; })) m.g++; }
+      if (m.pl.length >= (m.m === 'v' ? 2 : 6)) return { ok: false, err: 'full' };
+      m.pl.push(Object.assign({ p: p, at: Date.now() }, look_(q.l)));
+      i = m.pl.length - 1;
     }
-    if (s.st === 'run' && p.g) {
-      const gg = s.g[p.g];
-      const dealt = Math.min(d, Math.max(0, gg.hp)); // たおしたあとのダメージは数えない
-      if (dealt > 0) { gg.hp -= dealt; if (gg.hp <= 0) gg.dn = Date.now(); }
-      p.d += dealt; p.o += o; p.ng += ng;
-      rtick_(k, s);
-    }
-    rsave_(k, s);
-    const mine = p.g ? s.g[p.g] : null;
-    return { ok: true, st: s.st, left: rleft_(s), m: L.m, g: p.g, hp: mine ? mine.hp : 0, max: mine ? mine.max : 0,
-      n: Object.keys(s.pl).length, gs: rgroups_(s), myd: p.d };
-  } finally { lock.releaseLock(); }
+    mput_(k, m);
+    return { ok: true, v: VERSION, k: k, i: i, m: m.m, tl: m.tl, bl: m.bl, g: m.g };
+  });
 }
-
-/** 先生：スタート。参加している児童を、力がそろうようにグループに分ける */
-function rstart_(q) {
-  const L = lessonInfo_(q.k);
-  if (!L || L.m === 'cpu') return { ok: false, err: 'code' };
-  const k = String(q.k);
-  const lock = LockService.getScriptLock();
-  lock.waitLock(15000);
-  try {
-    const s = rload_(k) || rnew_();
-    if (s.st !== 'wait') return { ok: false, err: 'started' };
-    const bs = Object.keys(s.pl);
-    if (!bs.length) return { ok: false, err: 'nobody' };
-    const st = strength_(), known = bs.map(function (b) { return st[b]; }).filter(function (x) { return x > 0; }).sort(function (a, c) { return a - c; });
-    const mid = known.length ? known[Math.floor(known.length / 2)] : 1;
-    const gn = L.m === 'all' ? 1 : Math.min(L.gn, bs.length);
-    // 強い順にならべて、1→2→…→n→n→…→1 の順にくばる
-    bs.sort(function (a, c) { return ((st[c] || mid) - (st[a] || mid)) || (Math.random() - .5); })
-      .forEach(function (b, i) { const r = Math.floor(i / gn), c = i % gn; s.pl[b].g = (r % 2 ? gn - c : c + 1); });
-    s.g = {};
-    for (let g = 1; g <= gn; g++) {
-      const n = bs.filter(function (b) { return s.pl[b].g === g; }).length;
-      const hp = Math.max(1, Math.round(L.hp * n * L.tl / 60));
-      s.g[g] = { hp: hp, max: hp };
-    }
-    s.st = 'run'; s.t0 = Date.now(); s.tl = L.tl + 4; // はじめの4秒はカウントダウンの分
-    rsave_(k, s);
-    return rstate_(q, s);
-  } finally { lock.releaseLock(); }
+function rlv_(q) {
+  const p = pid_(q);
+  if (!p || !mget_(q.k)) return { ok: true };
+  return locked_(function () {
+    const k = String(q.k), m = mget_(k);
+    if (m && m.st === 'wait') { m.pl = m.pl.filter(function (x) { return x.p !== p; }); m.g++; mput_(k, m); }
+    return { ok: true };
+  });
 }
-
-/** 先生：大きな画面に映すためのようす */
-function rstate_(q, given) {
-  const L = lessonInfo_(q.k);
-  if (!L || L.m === 'cpu') return { ok: false, err: 'code' };
-  const k = String(q.k);
-  const s = given || rload_(k) || rnew_();
-  s.tl = s.tl || L.tl;
-  if (!given && s.st === 'run') {
-    const lock = LockService.getScriptLock();
-    lock.waitLock(15000);
-    try { const t = rload_(k) || s; rtick_(k, t); rsave_(k, t); Object.assign(s, t); } finally { lock.releaseLock(); }
+/** 部屋のいちばん上の人が始める。みんなの画面がそろうように、7秒後を始まりにする */
+function rgo_(q) {
+  return locked_(function () {
+    const k = String(q.k), m = mget_(k);
+    if (!m) return { ok: false, err: 'none' };
+    if (m.st === 'run') return { ok: true };
+    if (!m.pl[0] || m.pl[0].p !== q.p) return { ok: false, err: 'host' };
+    const s = players_(k, m), live = m.pl.filter(function (x, i) { return !s[i].gone; });
+    if (live.length < 2) return { ok: false, err: 'few' };
+    m.pl = live; m.g++; m.st = 'run'; m.t0 = Date.now() + LEAD;
+    m.pl.forEach(function (x) { x.at = Date.now(); });
+    mput_(k, m);
+    return { ok: true };
+  });
+}
+function players_(k, m) {
+  const keys = m.pl.map(function (_, i) { return pkey_(k, m, i); }), got = keys.length ? cache_().getAll(keys) : {}, now = Date.now();
+  return m.pl.map(function (x, i) {
+    const s = got[keys[i]] ? JSON.parse(got[keys[i]]) : { td: 0, got: 0, hp: -1, n: 0, sk: 0, w: '', fin: 0, ts: x.at || now };
+    return { f: x.f, c: x.c, td: s.td, got: s.got, hp: s.hp, n: s.n, sk: s.sk, w: s.w, fin: s.fin, gone: now - s.ts > GONE };
+  });
+}
+/** 数秒ごとに、自分のようすを書いて、みんなのようすを受け取る。ダメージは合計で送るので、2回届いても増えない */
+function rpl_(q) {
+  const p = pid_(q), m = mget_(q.k);
+  if (!m || !p) return { ok: false, err: 'none' };
+  const k = String(q.k), i = m.pl.findIndex(function (x) { return x.p === p; });
+  if (i < 0) return { ok: false, err: 'out' };
+  const d = q.d || {}, now = Date.now();
+  if (q.g === m.g || m.st === 'wait') {
+    const s = { ts: now, td: num_(d.td), got: num_(d.got), hp: typeof d.hp === 'number' ? Math.max(-1, Math.min(1000, d.hp)) : -1, n: int_(d.n, 0, 999) ? d.n : 0,
+      sk: int_(d.sk, 0, 999) ? d.sk : 0, w: /^[a-z]\d$/.test(d.w) ? d.w : '', fin: int_(d.fin, 0, 2) ? d.fin : 0 };
+    if (m.st === 'wait') s.td = s.got = s.n = s.sk = s.fin = 0;
+    cache_().put(pkey_(k, m, i), JSON.stringify(s), LIFE);
   }
-  const pl = Object.keys(s.pl).map(function (b) { const p = s.pl[b]; return { b: Number(b), g: p.g, d: p.d, o: p.o, ng: p.ng, f: p.f }; });
-  return { ok: true, st: s.st, left: rleft_(s), m: L.m, tl: L.tl, gs: rgroups_(s), pl: pl };
+  return { ok: true, v: VERSION, st: m.st, g: m.g, i: i, m: m.m, tl: m.tl, bl: m.bl, wait: m.st === 'run' ? m.t0 - now : 0, pl: players_(k, m) };
 }
-
-/** 先生：ボス戦を最初の状態にもどす（参加者も消える） */
-function rreset_(q) {
-  if (!lessonInfo_(q.k)) return { ok: false, err: 'code' };
-  CacheService.getScriptCache().remove('R' + String(q.k));
-  return { ok: true };
-}
-
-function keyOf_(o, v) { for (const k in o) if (o[k] === v) return k; return ''; }
+function num_(v) { return typeof v === 'number' && v >= 0 && v <= 100000 ? Math.round(v * 10) / 10 : 0; }

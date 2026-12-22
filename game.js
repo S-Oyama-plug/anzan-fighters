@@ -1,0 +1,348 @@
+/* あんざんファイターズ　画面と対戦 */
+const $=i=>document.getElementById(i);
+const store={get(k,d){try{const v=localStorage.getItem('af-'+k);return v===null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem('af-'+k,JSON.stringify(v))}catch{}}};
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mmss=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+const today=()=>{const d=new Date();return`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`};
+const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+
+/* ===== 保存しているもの ===== */
+const S=Object.assign({g:[2],md:'k',am:0,lv:0,mode:'pad',ch:0,snd:true,play:'s',tl:180,bl:2},store.get('set',{}));
+if(!S.v2){S.v2=1;S.lv=0}
+if(!PLAN[S.md])S.md='k';S.am=S.am?1:0;S.g=[clamp(+(S.g||[])[0]||2,1,6)];if(!['s','v','c'].includes(S.play))S.play='s';
+/** 選んだ学年にないモードのときは、基礎計算にもどす */
+function fixMd(){if(S.g[0]>=3&&!PLAN[S.md][S.g[0]])S.md='k'}
+fixMd();
+let XP=store.get('xp',0),COIN=store.get('coin',30);
+const WO=store.get('wz',{a0:{s:1,c:0},h0:{s:1,c:0}}),CO=store.get('cos',{});
+let EQ=store.get('eq',['a0','h0']),WEAR=store.get('wear',{});
+const save=()=>{store.set('set',S);store.set('xp',XP);store.set('coin',COIN);store.set('wz',WO);store.set('cos',CO);store.set('eq',EQ);store.set('wear',WEAR)};
+const wz=id=>WZ.find(w=>w.id===id),wear=()=>Object.values(WEAR).filter(id=>CO[id]).map(id=>({id,s:CO[id].s}));
+const unlocked=i=>XP>=CH[i].xp,rankOf=x=>Math.floor(Math.sqrt(x/40))+1,nextUnlock=()=>CH.find(c=>c.xp>XP);
+const xpPct=()=>{const nx=nextUnlock(),p=[...CH].reverse().find(c=>c.xp<=XP).xp;return nx?100*(XP-p)/(nx.xp-p):100};
+const active=()=>planOf(S.g[0],S.md,S.am),selKey=()=>S.g[0]<3?'g'+S.g[0]:`m${S.md}${S.g[0]}${S.md==='k'&&S.g[0]===3?'r'+S.am:''}`;
+const setName=()=>modeName(S.g[0],S.md,S.am);
+
+/* ===== その子に合わせる =====
+ * SK：単元ごとの段階（0〜3）。1回で解けた問題が2問続くと上がり、ヒントやまちがいがあると下がる
+ * pace：その子のふだんの速さ（難しさ1あたりの秒）。CPUの速さと、友達と遊ぶときのこうげきの強さに使う */
+const SK=store.get('sk',{}),skOf=id=>SK[id]||(SK[id]={s:1,c:0,h:[]});
+const rateOf=id=>{const h=skOf(id).h;return(h.reduce((a,x)=>a+x,0)+1.5)/(h.length+2)};
+let PACES=store.get('pace',[]);
+const pace=()=>{if(PACES.length<3)return 6;const a=[...PACES].sort((x,y)=>x-y);return a[a.length>>1]};
+/** 友達と遊ぶときは平均を使う。まちがえて長くかかった分も入るので、だれでも1分あたりのこうげきがそろう */
+const avgPace=()=>PACES.length<3?7:PACES.reduce((a,x)=>a+x,0)/PACES.length;
+function hardness(u,q){const n=nums(q),[a,b]=n;let h=n.reduce((s,x)=>s+x,0);
+ if(u.id==='b2'||u.id==='b3')h+=(q.q.includes('＋')?a%10+b%10>=10:a%10<b%10)?200:0;
+ if(u.id==='c4')h=(a%10)*b+(a%10*b>=10?50:0);
+ if(u.id==='b4'||u.id==='c1'){const x=u.id==='b4'?a:b,y=u.id==='b4'?b:a/b;h=x+y+([2,5].includes(x)?-6:0)}
+ return h}
+function makeQ(u){const l=[];for(let i=0;i<9;i++){const q=u.f();q.h=hardness(u,q);l.push(q)}l.sort((a,b)=>a.h-b.h);const[x,y]=[[0,2],[1,4],[0,8],[4,8]][skOf(u.id).s];return l[R(x,y)]}
+/** 1・2年のおまかせ：やさしい単元2つから始め、できるようになったら次の単元を加える */
+function opened(a){let k=2;while(k<a.length&&a.slice(0,k).every(u=>{const n=skOf(u.id).h.length;return n>=3&&rateOf(u.id)>=.65||n>=10}))k++;return a.slice(0,k)}
+/** まちがいのすぐあとは、その子が得意な単元から出す */
+function pickUnit(){let a=active();if(S.g[0]<3)a=opened(a);if(a.length<2||!G.soft)return pick(a);G.soft=0;return pick([...a].sort((x,y)=>rateOf(y.id)-rateOf(x.id)).slice(0,Math.ceil(a.length/3)))}
+function learned(u,clean,t){const k=skOf(u.id);k.h=[...k.h,clean?1:0].slice(-10);if(clean){if(++k.c>=2&&k.s<3){k.s++;k.c=0;G.up.set(u.id,(G.up.get(u.id)||0)+1)}}else{k.c=0;if(k.s>0){k.s--;G.up.set(u.id,(G.up.get(u.id)||0)-1)}}
+ store.set('sk',SK);if(t<90){PACES=[...PACES,Math.round(t/u.d*10)/10].slice(-11);store.set('pace',PACES)}}
+
+/* ===== 音 ===== */
+let ac;function tone(f,d=.12,type='square',to=f,v=.06,at=0){if(!S.snd)return;try{ac=ac||new(window.AudioContext||webkitAudioContext)();if(ac.state==='suspended')ac.resume();const t=ac.currentTime+at,o=ac.createOscillator(),gn=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+d);gn.gain.setValueAtTime(v,t);gn.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(gn).connect(ac.destination);o.start(t);o.stop(t+d)}catch{}}
+const SE={hit(){tone(900,.12,'sawtooth',200);tone(120,.3,'triangle',50,.2,.06)},big(){tone(500,.4,'sawtooth',1500,.08);tone(90,.5,'triangle',40,.25,.15)},ng(){tone(220,.22,'square',140)},ouch(){tone(300,.3,'square',80,.07)},count(){tone(660,.1,'triangle')},go(){tone(990,.3,'triangle',1320,.1)},win(){[523,659,784,1047,784,1047].forEach((f,i)=>tone(f,.18,'triangle',f,.12,i*.14))},lose(){[392,494,587].forEach((f,i)=>tone(f,.25,'triangle',f,.1,i*.2))},key(){tone(700,.03,'square',700,.02)},full(){[784,988].forEach((f,i)=>tone(f,.12,'triangle',f,.09,i*.09))},up(){[784,988,1175,1568].forEach((f,i)=>tone(f,.16,'square',f,.06,i*.1))}};
+
+/* ===== 画面の切りかえ ===== */
+const SHEETS=['sset','skill','gacha','zoo','log','opt','room','tea'],PAGES=['home','lob','res'];
+function page(id){for(const i of PAGES)$(i).hidden=i!==id;for(const i of SHEETS)$(i).hidden=true;$('stop').hidden=true;if(id==='home')drawHome()}
+function sheet(id){for(const i of SHEETS)$(i).hidden=i!==id;if(!id)drawHome()}
+document.addEventListener('click',e=>{if(e.target.closest('[data-x]')){if(location.hash)history.replaceState(null,'',location.pathname+location.search);sheet(null)}});
+const seg=(id,v)=>{for(const b of $(id).querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.v===String(v))};
+const onSeg=(id,f)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b){f(b.dataset.v);save()}});
+
+function drawHome(){save();
+ $('rank').textContent='ランク '+rankOf(XP);const nx=nextUnlock();$('xpt').textContent=nx?`けいけんち ${XP}　つぎのなかままで あと${nx.xp-XP}`:`けいけんち ${XP}　なかまが ぜんぶ そろいました`;$('xpb').style.width=xpPct()+'%';
+ $('coin').innerHTML=`<i class="coin"></i>${COIN}`;
+ [0,1].forEach(i=>{const w=wz(EQ[i]);$('eq'+i).style.cssText='padding:0;border:0;background:none';$('eq'+i).innerHTML=wzCard(w,WO[w.id].s)});
+ $('who').textContent=CH[S.ch].n;for(const b of $('modes').children)b.setAttribute('aria-pressed',b.dataset.m===S.play);
+ $('setb').innerHTML=esc(setName())+`<small>${S.play==='s'?(S.lv?'強さ レベル'+S.lv:'強さは じぶんに合わせる')+'・':''}おして変える</small>`;$('go').textContent=S.play==='s'?'バトル！':'部屋へ';
+ const rc=recOn();$('recb').hidden=!rc;if(rc)$('recb').textContent=`先生に送っています（${rc.b}番）`}
+$('modes').onclick=e=>{const b=e.target.closest('button');if(b){S.play=b.dataset.m;SE.key();drawHome()}};
+$('setb').onclick=()=>{drawSet();sheet('sset')};$('optb').onclick=$('recb').onclick=()=>{drawOpt();sheet('opt')};
+$('eq0').onclick=()=>{SLOT=0;drawSkill();sheet('skill')};$('eq1').onclick=()=>{SLOT=1;drawSkill();sheet('skill')};
+$('g1').onclick=()=>openGacha('w');$('g2').onclick=()=>openGacha('c');$('zoob').onclick=()=>{drawZoo();sheet('zoo')};$('logb').onclick=()=>{drawLog();sheet('log')};
+$('go').onclick=()=>S.play==='s'?startSolo():openRoom();
+
+function drawSet(){$('gr').innerHTML=GN.map((n,i)=>`<button data-v="${i+1}" style="flex:1 1 70px">${n}</button>`).join('');seg('gr',S.g[0]);
+ $('mdbox').hidden=S.g[0]<3;$('ambox').hidden=!(S.g[0]===3&&S.md==='k');$('md').innerHTML=MD.filter(([k])=>S.g[0]<3||PLAN[k][S.g[0]]).map(([k,n])=>`<button data-v="${k}">${n}</button>`).join('');seg('md',S.md);seg('am',S.am);seg('mo',S.mode);
+ $('unote').innerHTML=(S.g[0]<3?'きみに合わせて、自動で問題をえらびます。<br>':'出る問題：')+active().map(u=>`${esc(u.n)}（${html(u.ex)}）`).join('、');
+ $('lvbox').hidden=S.play!=='s';$('lv0').setAttribute('aria-pressed',S.lv===0);$('lvs').innerHTML=Array.from({length:10},(_,i)=>`<button data-v="${i+1}" style="flex:1 1 44px;padding:4px">${i+1}</button>`).join('');seg('lvs',S.lv)}
+onSeg('gr',v=>{S.g=[+v];fixMd();drawSet()});onSeg('md',v=>{S.md=v;drawSet()});onSeg('am',v=>{S.am=+v;drawSet()});onSeg('mo',v=>{S.mode=v;drawSet()});onSeg('lvs',v=>{S.lv=+v;drawSet()});$('lv0').onclick=()=>{S.lv=0;drawSet()};
+
+/* ===== 必殺技・ガチャ・着せかえ ===== */
+let SLOT=0;
+const progress=(o,r)=>o.s>=3?'いちばん上まで進化':`あと${NEED[r][o.s-1]-o.c}まいで進化`;
+function drawSkill(){$('slots').innerHTML=[0,1].map(i=>{const w=wz(EQ[i]);return`<button data-i="${i}" aria-pressed="${SLOT===i}">${wzCard(w,WO[w.id].s)}<span class="nt">${wzText(w,WO[w.id].s)}</span></button>`}).join('');
+ $('wlist').innerHTML=[...WZ].sort((a,b)=>b.r-a.r).map(w=>{const o=WO[w.id];return o?`<button data-w="${w.id}" aria-pressed="${EQ.includes(w.id)}">${wzCard(w,o.s)}<small>${wzText(w,o.s)}</small><small>${progress(o,w.r)}</small></button>`:`<button class="no" disabled>${wzCard({...w,n:'？？？'},1)}<small>まだ持っていません</small></button>`}).join('')}
+$('slots').onclick=e=>{const b=e.target.closest('button');if(b){SLOT=+b.dataset.i;drawSkill()}};
+$('wlist').onclick=e=>{const b=e.target.closest('[data-w]');if(!b)return;const id=b.dataset.w,o=EQ.indexOf(id);if(o>=0&&o!==SLOT)EQ[o]=EQ[SLOT];EQ[SLOT]=id;SE.full();SLOT=1-SLOT;save();drawSkill()};
+
+let GK='w';const COST=10,BACK=5;
+function openGacha(k){GK=k;$('gm').innerHTML='';$('gsay').textContent='';drawGacha();sheet('gacha')}
+function drawGacha(){$('gt').textContent=GK==='w'?'必殺技ガチャ':'コスチュームガチャ';$('gc').innerHTML=`<i class="coin"></i>${COIN}まい`;const l=GK==='w'?WZ:COS,own=GK==='w'?WO:CO;
+ $('gnote').textContent=`${RN[2]} ${RATE[2]}％　${RN[1]} ${RATE[1]}％　${RN[0]} ${RATE[0]}％。同じものが出ると合成され、そろうと進化します。いちばん上まで進化したものが出たら、コイン${BACK}まいになります。${GK==='c'?'コスチュームで強さは変わりません。':''}　集めた数 ${l.filter(x=>own[x.id]).length}／${l.length}`;
+ $('gp1').disabled=COIN<COST;$('gp10').disabled=COIN<COST*10}
+function roll(n){if(COIN<COST*n)return;COIN-=COST*n;const l=GK==='w'?WZ:COS,own=GK==='w'?WO:CO,res=[];for(let i=0;i<n;i++){const g=gain(own,drawOne(l));if(g.kind==='max')COIN+=BACK;res.push(g)}save();
+ const say=g=>({new:'はじめて！',up:'進化した！',dup:`合成。あと${g.left}まいで進化`,max:`コイン${BACK}まい`})[g.kind],best=Math.max(...res.map(g=>g.c.r));
+ $('gm').innerHTML=res.map((g,i)=>`<div class="r${g.c.r}" style="animation-delay:${i*.12}s">${GK==='w'?wzCard(g.c,g.s):`<canvas width="260" height="260"></canvas>${esc(g.c.n)}${'＋'.repeat(g.s-1)}<br><small>${RN[g.c.r]}・${TN[g.c.t]}</small>`}<em>${say(g)}</em></div>`).join('');
+ if(GK==='c')[...$('gm').querySelectorAll('canvas')].forEach((c,i)=>thumb(c,CH[S.ch],false,[{id:res[i].c.id,s:res[i].s}]));
+ $('gsay').textContent=n===1?`「${res[0].c.n}」が出ました。`:`${res.filter(g=>g.kind==='new').length}しゅるいが はじめて、${res.filter(g=>g.kind==='up').length}回 進化しました。`;best===2?SE.win():best===1||res.some(g=>g.kind==='up')?SE.up():SE.full();drawGacha()}
+$('gp1').onclick=()=>roll(1);$('gp10').onclick=()=>roll(10);
+
+let ZT='ch';
+function drawZoo(){thumb($('zcv'),CH[S.ch],false,wear());$('ztab').innerHTML=[['ch','なかま'],...Object.entries(TN)].map(([k,n])=>`<button data-v="${k}" style="flex:1 1 90px">${n}</button>`).join('');seg('ztab',ZT);
+ if(ZT==='ch'){$('zlist').innerHTML=CH.map((c,i)=>`<button data-c="${i}" aria-pressed="${S.ch===i}" ${unlocked(i)?'':'disabled'}><canvas width="200" height="200"></canvas>${unlocked(i)?esc(c.n):'？？？'}<small>${unlocked(i)?esc(c.k):`あと けいけんち${c.xp-XP}`}</small></button>`).join('');[...$('zlist').querySelectorAll('canvas')].forEach((c,i)=>thumb(c,CH[i],!unlocked(i)))}
+ else{const l=COS.filter(c=>c.t===ZT);$('zlist').innerHTML=l.map(c=>{const o=CO[c.id];return`<button data-k="${c.id}" aria-pressed="${WEAR[ZT]===c.id}" ${o?'':'disabled'}><canvas width="200" height="200"></canvas>${o?esc(c.n)+'＋'.repeat(o.s-1):'？？？'}<small>${RN[c.r]}${o?'・'+progress(o,c.r):''}</small></button>`}).join('');[...$('zlist').querySelectorAll('canvas')].forEach((c,i)=>thumb(c,CH[S.ch],!CO[l[i].id],[{id:l[i].id,s:(CO[l[i].id]||{s:1}).s}]))}}
+$('ztab').onclick=e=>{const b=e.target.closest('button');if(b){ZT=b.dataset.v;drawZoo()}};
+$('zlist').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.c)S.ch=+b.dataset.c;else if(WEAR[ZT]===b.dataset.k)delete WEAR[ZT];else WEAR[ZT]=b.dataset.k;SE.full();save();drawZoo()};
+
+function drawLog(){const st=stats(),best=store.get('best',{}),wl=st.wl||{},k=selKey();$('tot').innerHTML=tiles([['といた問題',(st.q||0)+'問'],['できるようになった',(st.can||0)+'問'],['最高連続正解',(st.combo||0)+'問'],['ひとりで勝った',(st.w||0)+'回'],['対戦で勝った',(st.v||0)+'回'],['協力でたおした',(st.b||0)+'回']]);
+ $('bt').innerHTML='<tr><th>コンピューターの強さ</th><th>最速勝利</th><th>勝った回数</th></tr>'+Array.from({length:10},(_,i)=>`<tr><td>レベル${i+1}</td><td>${best[k+'-'+(i+1)]?mmss(best[k+'-'+(i+1)]):'-'}</td><td>${wl[k+'-'+(i+1)]||0}回</td></tr>`).join('')}
+const stats=()=>({w:0,l:0,combo:0,top:0,wl:{},...store.get('stats',{})}),tiles=l=>l.map(([a,b])=>`<div>${a}<b>${b}</b></div>`).join('');
+
+/* ===== 受け取り口 ===== */
+const EP=typeof window.KB_ENDPOINT==='string'&&/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(window.KB_ENDPOINT.trim())?window.KB_ENDPOINT.trim():'';
+async function api(body){if(!EP)throw'noep';const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);try{const r=await fetch(EP,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),redirect:'follow',signal:c.signal});if(!r.ok)throw'net';return await r.json()}finally{clearTimeout(t)}}
+const ERR={none:'その部屋は見つかりません。コードを確かめてください。',full:'その部屋は、もういっぱいです。',busy:'その部屋は、いま遊んでいます。終わるまで待ってください。',out:'部屋から出ています。もう一度入ってください。',few:'友達が入るまで待ってください。',host:'部屋を作った人が始めます。',bad:'受け取り口が古いため、まだ使えません。先生に知らせてください。',net:'つながりません。もう一度ためしてください。',noep:'受け取り口が設定されていません。',code:'記録コードが違うか、今日のコードではありません。',key:'先生用コードが違います。',locked:'まちがいが続いたため、10分ほど使えません。'};
+const errText=e=>ERR[e]||ERR.net;
+
+/* 先生への記録：コードを入れた日の、入れたあとの試合だけを送る */
+const recOn=()=>{const r=store.get('rec',null);return r&&r.d===today()?r:null};
+function drawOpt(){seg('snd',S.snd?1:0);const r=recOn();$('rec').innerHTML=r?`<p style="margin:0">記録コード ${r.k}・${r.b}番で、これからの試合を送ります。今日が終わると自動で止まります。</p><div class="row" style="margin-top:8px"><button id="rcx">送るのをやめる</button></div>`:
+ `<p class="nt" style="margin:0 0 8px">先生からコードを聞いたときだけ入れてください。入れなければ、記録はどこにも送られません。</p><div class="row" style="align-items:center"><input id="rck" class="num" style="flex:2 1 170px;width:auto" inputmode="numeric" maxlength="5" autocomplete="off" aria-label="記録コード" placeholder="5けた"><label>出席番号 <select id="rcb"><option value="">--</option>${Array.from({length:45},(_,i)=>`<option>${i+1}</option>`).join('')}</select></label><button class="go" id="rcg">送る</button></div><p id="rcm" role="status" style="margin:6px 0 0"></p>`;
+ if(r)$('rcx').onclick=()=>{store.set('rec',null);drawOpt()};
+ else $('rcg').onclick=async()=>{const k=$('rck').value.trim(),b=+$('rcb').value;if(!/^\d{5}$/.test(k)||!b){$('rcm').textContent='5けたのコードと出席番号を入れてください。';return}$('rcg').disabled=true;$('rcm').textContent='確かめています…';
+  try{const x=await api({a:'chk',k});if(x.ok){store.set('rec',{k,b,d:today()});return drawOpt()}$('rcm').textContent=errText(x.err)}catch(e){$('rcm').textContent=errText(e)}$('rcg').disabled=false}}
+onSeg('snd',v=>{S.snd=v==='1';drawOpt();tone(660,.1)});
+let sending=false;
+async function flush(){if(sending)return;const all=store.get('q2',[]).filter(x=>x.d===today());if(!all.length){store.set('q2',[]);return}sending=true;const k=all[0].k,b=all.filter(x=>x.k===k).slice(0,30);let more=false;
+ try{const r=await api({a:'send',k,r:b.map(x=>x.r)});if(!r.ok&&r.err!=='code')throw r.err;const done=new Set(r.ok?r.ids:b.map(x=>x.r.i)),left=store.get('q2',[]).filter(x=>!done.has(x.r.i));store.set('q2',left);more=left.length>0&&done.size>0;$('rsent').textContent=r.ok?'先生に記録を送りました。':'記録コードが使えないため、送れませんでした。'}
+ catch{$('rsent').textContent='いまは記録を送れませんでした。次の試合のあとに、もう一度送ります。'}sending=false;if(more)setTimeout(flush,500)}
+
+/* ===== 先生用 ===== */
+let TR={cs:[],k:'',r:[]};
+$('teb').onclick=()=>openTea();
+function openTea(){$('tk').value=store.get('tkey','');sheet('tea');drawTea()}
+const tkey=()=>{const k=$('tk').value.trim();if(!k)$('tmsg').textContent='先生用コードを入れてください。';return k};
+async function tload(k){const t=tkey();if(!t)return;$('tmsg').textContent='読みこんでいます…';try{const r=await api({a:'list',t,k:k||''});if(!r.ok){$('tmsg').textContent=errText(r.err);return}store.set('tkey',t);TR=r;$('tmsg').textContent=r.cs.length?`${r.r.length}試合の記録があります。`:'記録コードは、まだ作っていません。';drawTea()}catch(e){$('tmsg').textContent=errText(e)}}
+$('tl').onclick=()=>tload($('ts').value);$('ts').onchange=()=>tload($('ts').value);
+$('tm').onclick=async()=>{const t=tkey();if(!t)return;$('tm').disabled=true;$('tmsg').textContent='作っています…';try{const r=await api({a:'cmk',t,n:$('tn').value});if(r.ok){store.set('tkey',t);$('tc').textContent=r.k;$('tmsg').textContent='記録コードを作りました。児童に伝えてください。';TR={cs:[{k:r.k,t:Date.now()/1000,n:$('tn').value},...TR.cs],k:r.k,r:[]};$('tn').value='';drawTea()}else $('tmsg').textContent=errText(r.err)}catch(e){$('tmsg').textContent=errText(e)}$('tm').disabled=false};
+function tsum(){const m=new Map();for(const r of TR.r){if(!m.has(r.b))m.set(r.b,[]);m.get(r.b).push(r)}const sum=(a,k)=>a.reduce((s,x)=>s+x[k],0);
+ return[...m].sort((a,b)=>a[0]-b[0]).map(([b,a])=>{const o=sum(a,'o'),x=sum(a,'x'),t=a.filter(y=>y.o>0);return[b,a.length,sum(a,'n'),o,o+x?Math.round(100*o/(o+x))+'%':'-',sum(a,'c'),t.length?(t.reduce((s,y)=>s+y.av*y.o,0)/sum(t,'o')).toFixed(1):'-',[...new Set(a.map(y=>y.u))].join('、')]})}
+const TH=['番号','試合','といた問題','自分でできた','正答率','できるようになった','平均の時間（秒）','問題'];
+function drawTea(){$('ts').innerHTML=TR.cs.map(c=>{const d=new Date(c.t*1000);return`<option value="${esc(c.k)}"${c.k===TR.k?' selected':''}>${esc(c.k)}　${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}　${esc(c.n)}</option>`}).join('')||'<option value="">--</option>';
+ const l=tsum();$('tt').innerHTML=l.length?`<tr>${TH.map(h=>`<th>${h}</th>`).join('')}</tr>`+l.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join(''):'';$('tcsv').disabled=!l.length}
+$('tcsv').onclick=async()=>{try{await navigator.clipboard.writeText([TH,...tsum()].map(r=>r.join(',')).join('\r\n'));$('tmsg').textContent='コピーしました。'}catch{$('tmsg').textContent='コピーできませんでした。'}};
+
+/* ===== 入力と答え合わせ ===== */
+let buf='',G=null,paused=false;
+const needKeys=()=>{const a=active();return{r:a.some(u=>u.k==='r'),f:a.some(u=>u.k==='/'),d:a.some(u=>u.k==='.')}};
+function buildPad(){const k=needKeys();$('pad').hidden=$('ans').hidden=S.mode!=='pad';$('cho').hidden=S.mode==='pad';$('cho').innerHTML='';
+ $('pad').innerHTML=['7','8','9','⌫','4','5','6',k.f?'/':'','1','2','3',k.r?'あまり':'','0',k.d?'.':'','OK'].map(x=>x==='OK'?'<button class="go" data-k="ok">こたえる</button>':x===''?'<span></span>':`<button data-k="${x}" class="${x.length>1||x==='/'?'sm':''}" aria-label="${x==='⌫'?'1文字けす':x==='/'?'分数':x}">${x==='/'?'分数 /':x}</button>`).join('')}
+function drawAns(){$('ans').innerHTML=buf?html(buf):'<small>答えを入力</small>'}
+const live=()=>G&&!paused&&G.ph==='q'&&!(G.lock>G.now);
+function key(k){if(!live())return;if(k==='ok')return submit(buf);
+ if(k==='⌫'){buf=buf.endsWith('あまり')?buf.slice(0,-3):buf.slice(0,-1);return drawAns()}
+ if(buf.length>12)return;if(k==='/'&&(/[\/.]|あまり/.test(buf)||!/\d$/.test(buf)))return;if(k==='あまり'&&(/[\/.]|あまり/.test(buf)||!/\d$/.test(buf)))return;
+ if(k==='.'&&(/\.\d*$/.test(buf)||/\/|あまり/.test(buf)))return;if(k==='.'&&!/\d$/.test(buf))buf+='0';buf+=k;SE.key();drawAns()}
+$('pad').addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(b){e.preventDefault();key(b.dataset.k)}});
+$('pad').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&e.detail===0)key(b.dataset.k)});
+$('cho').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled)choose(b)};
+addEventListener('keydown',e=>{if(!G||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key==='Escape'){e.preventDefault();return pause(!paused)}if(paused||e.target.closest('button')&&(e.key==='Enter'||e.key===' '))return;
+ if(e.key==='h'){e.preventDefault();return $('hintb').click()}if(e.key==='z'||e.key==='x'){e.preventDefault();return useSkill(e.key==='z'?0:1)}
+ if(S.mode==='ch'){const b=$('cho').children['1234'.indexOf(e.key)];if(b&&!b.disabled){e.preventDefault();choose(b)}return}
+ const k=needKeys();if(/^\d$/.test(e.key)||e.key==='.'||e.key==='/'&&k.f)key(e.key);else if((e.key==='r'||e.key==='a')&&k.r)key('あまり');else if(e.key==='Backspace')key('⌫');else if(e.key==='Enter'){if(!e.repeat)key('ok')}else return;e.preventDefault()});
+
+/* ===== 対戦の土台 =====
+ * G.u：必殺技の「1回分」の体力の量。
+ *   ひとりで … 9（体力100）
+ *   友達と … いつもの速さで解けば、だれでも1分に約55になるように、1問ごとの強さを決める */
+/* 1問が長い子は、はじめの1発が出るまでに時間がかかる。その分を LAG で足す */
+const RATE_MIN=55,LAG=.01;let LEFT=[];
+function newG(o){const a=active(),d=a.reduce((s,u)=>s+u.d,0)/a.length,net=o.kind!=='s',p=net?avgPace():pace();
+ return{kind:'s',ph:'count',now:0,t0:0,cd:3.6,hp:100,max:100,ehp:100,emax:100,q:null,lock:0,combo:0,maxc:0,ok:0,seen:0,ng:0,times:[],last:'',up:new Map(),can:[],n:0,soft:0,gauge:0,
+  redo:LEFT.splice(0).filter(x=>a.includes(x.u)).slice(0,3).map((x,i)=>({...x,at:2+i*3})),bf:null,wk:null,db:null,sw:[],fx:[],pace:p,u:net?clamp(RATE_MIN/60*(p*d+1),4,40):9,p:actor(CH[S.ch],wear()),c:actor(CH[0],[]),mates:[],...o}}
+const actor=(ch,cs)=>({ch,cs,a:-1,hit:0,kb:0,aura:0});
+function openBattle(){page(null);$('hud').hidden=$('panel').hidden=false;$('card').hidden=true;$('msg').textContent='';paused=false;buf='';buildPad();drawAns();$('pn').textContent=G.p.ch.n;document.activeElement?.blur();
+ $('sks').innerHTML=EQ.map((id,i)=>{const w=wz(id);return`<button data-i="${i}" style="--c:${KC[w.k]}" disabled>${wzIcon(w)}<span>${w.n}${'＋'.repeat(WO[id].s-1)}</span></button>`}).join('');$('gau').innerHTML='<span>必殺技</span>'+'<i></i>'.repeat(5);bars()}
+function bars(){const f=(b,t,h,m)=>{$(b).style.width=clamp(100*h/m,0,100)+'%';$(b).className=h/m<=.3?'low':'';$(t).textContent=G.kind==='s'||b==='php'||G.kind==='v'?`${Math.max(0,Math.ceil(h))}`:`のこり${Math.max(0,Math.ceil(100*h/m))}%`};f('php','pht',G.hp,G.max);f('chp','cht',G.ehp,G.emax);
+ $('pst').innerHTML=(G.bf?`<b>こうげき↑ あと${G.bf.n}問</b>`:'')+(G.db?'<b class="d">守り↑</b>':'')+(G.tired?'<b class="d">へとへと</b>':'');$('cst').innerHTML=G.wk?`<b class="d">よわっている あと${G.wk.n}問</b>`:'';
+ [...$('gau').querySelectorAll('i')].forEach((x,i)=>x.className=i<G.gauge?'on':'');for(const b of $('sks').children)b.disabled=G.gauge<5||G.ph==='zero'}
+const say=(t,s=1)=>{$('msg').innerHTML=t;G.mt=s};
+
+/* 問題 */
+function nextQ(){G.n++;const i=G.redo.findIndex(x=>x.at<=G.n);let q,unit;
+ if(i>=0){const x=G.redo.splice(i,1)[0];q=x.q;unit=x.u;q.redo=(q.redo||0)+1}
+ else{unit=pickUnit();q=makeQ(unit);if(q.q===G.last)q=makeQ(unit)}
+ q.d=unit.d;q.u=unit;q.help=0;G.last=q.q;G.q=q;buf='';drawAns();$('ans').className='';$('hintb').disabled=false;$('hintb').textContent='ヒントを見る';drawCard();
+ if(S.mode==='ch')$('cho').innerHTML=choicesFor(q).map(s=>`<button data-v="${esc(s)}">${html(s)}</button>`).join('');
+ G.ph='q';G.qt=G.now;if(G.kind==='s')planCpu(1)}
+function drawCard(){const c=$('card'),q=G.q,sho=q.help>=2;c.className=q.word?'word':'';
+ c.innerHTML=(q.redo?'<span class="tag">もう一度チャレンジ！</span>':'')+html(q.q)+(q.word?(sho?'　':''):'<span style="opacity:.55">＝</span>')+(sho?`<span style="color:var(--red)">${html(txt(q.a))}</span>`:'')+
+  (q.help?`<span class="hint">${html(HINT[q.u.id](q))}${sho?`<br>答えは ${html(txt(q.a))}。${S.mode==='ch'?'えらんで':'入れて'} こうげき！`:''}</span>`:'');c.hidden=false}
+/** ヒントを1段進める。1：考え方　2：答えも見せて、いっしょに解く */
+function helpUp(){const q=G.q;if(q.help>=2)return;q.help++;G.soft=1;drawCard();
+ if(q.help>=2){$('hintb').disabled=true;if(S.mode==='ch')for(const b of $('cho').children)if(judge(q.a,b.dataset.v)!=='ok'){b.disabled=true;b.classList.add('off')}}else $('hintb').textContent='答えを見て いっしょにとく';
+ if(G.kind==='s')G.cpu.at=Math.max(G.cpu.at,G.now+(S.lv?4:pace()*q.d*1.5+3))}
+$('hintb').onclick=()=>{if(live())helpUp();$('hintb').blur()};
+/** できなかった問題は、3問あとにもう一度出す（2回まで） */
+function redoLater(){const q=G.q;if((q.redo||0)<2&&!G.redo.some(x=>x.q===q))G.redo.push({q,u:q.u,at:G.n+3})}
+function submit(s){if(!s)return;const r=judge(G.q.a,s);if(r==='ok')return right();if(r!=='ng')return say(`<small>${esc(r.hint)}</small>`,1.4);wrong()}
+function choose(b){if(!live())return;if(judge(G.q.a,b.dataset.v)==='ok')return right();b.disabled=true;b.classList.add('off');wrong()}
+function wrong(){G.ng++;G.combo=0;G.lock=G.now+.6;SE.ng();helpUp();const c=$('card');c.classList.remove('shake');void c.offsetWidth;c.classList.add('shake');$('ans').className='lock';buf='';drawAns()}
+function right(){const t=G.now-G.qt,q=G.q,clean=q.help===0;learned(q.u,clean,t);
+ if(q.help<2){G.times.push(t);G.ok++}else G.seen++;
+ if(clean){G.combo++;G.maxc=Math.max(G.maxc,G.combo)}else redoLater();
+ const got=clean&&q.redo,fast=clean&&t<G.pace*q.d*.7;if(got)G.can.push(q);
+ if(G.gauge<5&&++G.gauge===5)SE.full();
+ const T1=G.pace*q.d+1,base=G.kind==='s'?9:clamp(RATE_MIN/60*T1*(1+T1*LAG),2,40);
+ hit(base*(G.net?(q.help>1?.8:got?1.15:1):q.help>1?.6:q.help?.85:got?1.25:fast?1.1:1),got);
+ if(G.tired&&--G.tired<=0){G.hp=50;say('<small>元気がもどった！</small>')}
+ else say(got?'できるようになった！':`<small>${fast?'いつもより はやい！':q.help?'できた！':G.combo>=3?G.combo+'問れんぞく！':'せいかい！'}</small>`,.9);
+ G.ph='next';G.nx=G.now+.75;bars()}
+
+/* こうげきと必殺技 */
+/** ふつうのこうげき。パワーアップ・よわらせるの倍率をかける */
+function hit(d,sp){for(const k of['bf','wk'])if(G[k]){d*=G[k].x;if(--G[k].n<=0)G[k]=null}if(G.tired)d*=.7;strike(d,sp,G.p.ch.fx)}
+function strike(d,sp,fx){d=Math.round(d*10)/10;if(G.kind==='s')G.ehp-=d;else{G.td+=d;netHp()}swing(G.p,G.c,d,sp,fx)}
+function hurt(d,sp){if(G.db){const cut=Math.min(G.db.pool,d*.5);d-=cut;G.db.pool-=cut;if(G.db.pool<=.05)G.db=null}d=Math.round(d*10)/10;G.hp-=d;swing(G.c,G.p,d,sp,G.c.ch.fx)}
+function swing(A,B,d,sp,fx){G.sw.push({A,B,d,sp,fx,t:0});if(G.sw.length>4)G.sw.shift()}
+function useSkill(i){if(!G||paused||G.gauge<5||!['q','next'].includes(G.ph))return;const w=wz(EQ[i]),P0=powOf(w,WO[w.id].s),P=G.kind==='v'?vsPow(P0):P0,u=G.u;G.gauge=0;G.sk++;G.lastSk=w.id;
+ if(w.k==='a')strike(P*u,1,w.fx);
+ if(w.k==='h'){const h=Math.min(P*u,Math.max(0,G.max-G.hp));G.hp+=h;G.tired=0;num(G.p,'＋'+Math.ceil(h),'#7be08a');if(P*u-h>.5)strike((P*u-h)*.8,0,w.fx)}
+ if(w.k==='b')G.bf={n:5,x:1+P*.22};
+ if(w.k==='d'){G.wk={n:5,x:1+P*.14};G.db={pool:(G.db?G.db.pool:0)+P*u*.6}}
+ (w.k==='d'?G.c:G.p).aura=1;(w.k==='d'?G.c:G.p).ac=w.fx==='rainbow'?'#ffe14a':w.fx;SE.big();say(`${esc(w.n)}！<small>${KN[w.k]}</small>`,1.3);if(G.kind==='s'&&G.ph==='q')G.cpu.at+=1;bars();endCheck()}
+$('sks').onclick=e=>{const b=e.target.closest('button');if(b){useSkill(+b.dataset.i);b.blur()}};
+
+/* ひとりで */
+const lvName=()=>S.lv?'レベル'+S.lv:'じぶんに合わせる',AF=()=>store.get('af',1.7);
+function startSolo(){const o=CH.map((c,i)=>i).filter(i=>i!==S.ch),strong=o.filter(i=>CH[i].xp>=(S.lv>=7?2000:0));G=newG({kind:'s',sk:0});G.c=actor(CH[pick(strong.length?strong:o)],[]);openBattle();$('cn').textContent=G.c.ch.n+(S.lv?`（レベル${S.lv}）`:'')}
+function planCpu(f){if(!S.lv){G.cpu={at:G.now+Math.max(4,pace()*G.q.d*AF())*(.85+Math.random()*.4)*(G.hp<=30?1.6:1),ok:true};return}
+ const base=Math.max(1.6,8.6-.72*(S.lv-1));G.cpu={at:G.now+Math.max(1.1,base*(G.q.d||1)*(.75+Math.random()*.5)*f),ok:Math.random()<.6+.042*(S.lv-1)}}
+function cpuTurn(){if(!S.lv){hurt(6);planCpu(1);bars();return endCheck()}
+ if(!G.cpu.ok){G.cpu.stun=G.now+1.5;planCpu(.6);G.cpu.at+=1.5;return}
+ redoLater();G.combo=0;hurt(14);$('card').innerHTML=html(G.q.q)+(G.q.word?'　':'＝')+`<span style="color:var(--red)">${html(txt(G.q.a))}</span>`;G.ph='next';G.nx=G.now+1.7;bars();endCheck()}
+function endCheck(){if(G.kind==='s'){if(G.ehp<=0)finish(1);else if(G.hp<=0)finish(0)}else if(G.kind==='v'){if(G.hp<=0)zero()}else if(G.hp<=0&&!G.tired){G.hp=0;G.tired=3;say('へとへと…<small>3問とくと 元気がもどる</small>',1.6);bars()}}
+
+/* ===== 友達と（対戦・協力） ===== */
+let NET=null;const PID=store.get('pid',rid());store.set('pid',PID);
+const look=()=>({f:S.ch,c:wear()});
+function openRoom(){$('rmt').textContent=S.play==='v'?'対戦（1対1）':'協力（2〜6人）';$('rbl').hidden=S.play!=='c';seg('rtl',S.tl);seg('rbl',S.bl);$('rmsg').textContent=EP?'':ERR.noep;$('rk').value='';sheet('room')}
+onSeg('rtl',v=>{S.tl=+v;seg('rtl',v)});onSeg('rbl',v=>{S.bl=+v;seg('rbl',v)});
+async function enter(q,b){b.disabled=true;$('rmsg').textContent='つないでいます…';try{const r=await api({...q,p:PID,l:look()});if(r.ok){NET={k:r.k,m:r.m,tl:r.tl,bl:r.bl,g:r.g,r:null,wait:2000};lobby()}else $('rmsg').textContent=errText(r.err)}catch(e){$('rmsg').textContent=errText(e)}b.disabled=false}
+$('rmk').onclick=()=>enter({a:'rmk',m:S.play,tl:S.tl,bl:S.bl},$('rmk'));
+$('rjn').onclick=()=>{const k=$('rk').value.trim();if(!/^\d{4}$/.test(k)){$('rmsg').textContent='4けたのコードを入れてください。';return}enter({a:'rjn',k},$('rjn'))};
+function lobby(){G=null;hideBattle();page('lob');$('lt').textContent=NET.m==='v'?'対戦の部屋':'協力の部屋';$('lk').textContent=NET.k;$('ls').textContent=`${NET.tl/60}分${NET.m==='c'?'・ボスは'+['よわい','ふつう','つよい'][NET.bl-1]:''}　自分の問題：${setName()}`;$('lpl').innerHTML='';$('lgo').hidden=true;$('lw').textContent='';poll()}
+$('lq').onclick=()=>{const k=NET&&NET.k;stopNet();if(k)api({a:'rlv',k,p:PID}).catch(()=>{});page('home')};
+function stopNet(){if(NET){clearTimeout(NET.t);NET=null}}
+$('lgo').onclick=async()=>{$('lgo').disabled=true;$('lw').textContent='はじめます…';try{const r=await api({a:'rgo',k:NET.k,p:PID});if(!r.ok&&NET)$('lw').textContent=errText(r.err)}catch(e){$('lw').textContent=errText(e)}$('lgo').disabled=false;if(NET&&!NET.busy)poll()};
+/** 自分のようすを送り、みんなのようすを受け取る。返事が遅いときは間かくを広げる */
+async function poll(){if(!NET||NET.busy)return;clearTimeout(NET.t);const me=NET,t0=performance.now();me.busy=1;let w=2500;
+ const d=G&&G.net?{td:Math.round(G.td*10)/10,got:Math.round(G.got*10)/10,hp:Math.round(G.hp*10)/10,n:G.ok+G.seen,sk:G.sk,w:G.lastSk||'',fin:G.fin}:{};
+ try{const r=await api({a:'rpl',k:me.k,p:PID,g:me.g,d});if(NET!==me)return;if(!r.ok){if(r.err==='none'||r.err==='out')return netLost(errText(r.err));throw 0}me.fail=0;const rt=performance.now()-t0;w=clamp(rt*1.5,2000,9000);me.rt=rt;onNet(r,rt)}
+ catch(e){if(NET!==me)return;if(e)console.error(e);me.fail=(me.fail||0)+1;if(!G)$('lw').textContent=ERR.net;else if(me.fail>=5&&!G.net.over)return netLost('通信が切れました。')}
+ finally{me.busy=0}
+ if(NET===me){if(G&&G.fin)w=Math.min(w,2000);if(G&&G.fin===2&&!me.told){me.told=1;w=50}clearTimeout(me.t);if(G&&G.ph==='end'&&performance.now()-G.endT>30000)return;me.t=setTimeout(poll,w*(.9+Math.random()*.2))}}
+function netLost(t){if(G&&G.net&&!G.net.over){G.net.over=1;finish(2,t);stopNet()}else if(!G){stopNet();page('home');openRoom();$('rmsg').textContent=t}}
+function onNet(r,rt){NET.r=r;
+ if(!G||!G.net){NET.g=r.g;if(r.st==='run')return startNet(r,rt);
+  const ps=r.pl.filter(p=>!p.gone);$('lpl').innerHTML=ps.map(p=>`<div><canvas width="240" height="240"></canvas>${esc(CH[p.f]?.n||'')}${p===r.pl[r.i]?'<br>（自分）':''}</div>`).join('');[...$('lpl').querySelectorAll('canvas')].forEach((c,i)=>thumb(c,CH[ps[i].f]||CH[0],false,ps[i].c));
+  $('lgo').hidden=r.i!==0||ps.length<2;$('lw').textContent=ps.length<2?'友達にコードを伝えてください。':r.i===0?'みんながそろったら「はじめる」をおしてください。':'部屋を作った人が始めるのを待っています…';return}
+ if(r.g!==G.net.g)return;const n=G.net,others=r.pl.filter((_,i)=>i!==n.i);G.others=others;
+ if(G.kind==='v'){const o=others[0];if(!o)return;const inc=o.td-G.got;if(inc>.05&&G.fin<2){G.got=o.td;hurt(inc,o.sk>G.osk)}
+  if(o.sk>G.osk){G.osk=o.sk;const w=wz(o.w);if(w){G.c.aura=1;G.c.ac=w.fx==='rainbow'?'#ffe14a':w.fx;if(G.ph!=='zero')say(`<small>相手の必殺技「${esc(w.n)}」</small>`,1.4)}}
+  netHp();bars();if(G.fin<2)endCheck();if(o.fin&&G.ph!=='zero'&&G.ph!=='end')zero();
+  /* 両方が止まり、最後のダメージまで受け取ってから、残りの体力で決める */
+  if(G.fin===1&&(o.fin||o.gone)){G.fin=2;n.h=Math.max(0,G.hp)}
+  if(G.fin===2&&(o.fin===2||o.gone||performance.now()>n.dead)&&!n.over){n.over=1;const a=Math.max(0,G.hp),b=o.gone&&o.fin<2?-1:Math.max(0,o.hp),A=a/G.max,B=b/G.max;finish(Math.abs(A-B)<.005?2:A>B?1:0,o.gone&&o.fin<2?'相手の通信が切れました。':'')}}
+ else{netHp();bars();if(G.ehp<=0&&!n.over){n.over=1;G.fin=2;finish(1)}
+  else if(G.fin&&!n.over&&(others.every(o=>o.fin||o.gone)||performance.now()>n.dead)){n.over=1;G.fin=2;finish(0)}}}
+/** 相手（ボス）の残りの体力。まだ届いていない自分のこうげきも引いて見せる */
+function netHp(){const os=G.others||[];if(G.kind==='v'){const o=os[0];G.ehp=o&&o.hp>=0?o.hp-(G.td-o.got):G.emax-G.td}else G.ehp=G.emax-G.td-os.reduce((a,o)=>a+o.td,0)}
+function startNet(r,rt){const me=r.pl[r.i],os=r.pl.filter((_,i)=>i!==r.i),m=NET.tl/60;
+ G=newG({kind:NET.m,td:0,got:0,sk:0,osk:0,fin:0,others:os,net:{g:r.g,i:r.i}});G.p=actor(CH[S.ch],wear());
+ if(NET.m==='v'){G.max=G.hp=G.emax=G.ehp=Math.round(40*m);G.c=actor(CH[os[0].f]||CH[0],os[0].c)}
+ else{G.emax=G.ehp=Math.round([42,50,58][NET.bl-1]*m*r.pl.length);G.c=actor(BOSS,[]);G.mates=os.map(o=>actor(CH[o.f]||CH[0],o.c));G.bat=14}
+ G.left=NET.tl;G.cd=Math.max(.7,(r.wait-rt/2)/1000);if(r.wait<0)G.left=Math.max(5,NET.tl+r.wait/1000);openBattle();$('cn').textContent=NET.m==='v'?G.c.ch.n:BOSS.n}
+function zero(){if(G.ph==='zero'||G.ph==='end')return;G.ph='zero';G.fin=1;G.net.dead=performance.now()+20000;$('card').hidden=$('panel').hidden=true;$('msg').innerHTML='そこまで！<small>結果を集めています…</small>';G.mt=0;if(!NET.busy)poll()}
+
+/* ===== 結果 ===== */
+function grew(){const l=[],c=[...new Map(G.can.map(q=>[q.q,q])).values()];if(c.length)l.push('できるようになった問題：'+c.slice(0,4).map(q=>html(q.q)).join('、')+(c.length>4?' ほか':''));
+ const u=[...G.up].filter(x=>x[1]>0).map(x=>U.find(y=>y.id===x[0]).n);if(u.length)l.push(`「${u.slice(0,2).map(esc).join('」「')}」で、むずかしい数にも進みました！`);
+ const n=G.ok+G.seen;if(!l.length)l.push(n?`${n}問 さいごまで解きました！`:'つぎは1問から始めよう！');return l.join('<br>')}
+/** w：1 勝ち、0 負け、2 ひきわけ・とちゅうで終わり */
+function finish(w,note=''){if(G.ph==='end')return;G.ph='end';G.endT=performance.now();LEFT=G.redo;const n=G.ok+G.seen,k=G.kind,st=stats(),time=G.now-G.t0;w===1?SE.win():SE.lose();
+ st.q=(st.q||0)+n;st.can=(st.can||0)+G.can.length;st.combo=Math.max(st.combo,G.maxc);let nb='';
+ if(k==='s'){if(!S.lv)store.set('af',clamp(AF()*(w?.94:1.25),.9,2.4));if(w){st.w++;const key=selKey()+'-'+S.lv,best=store.get('best',{});st.wl[key]=(st.wl[key]||0)+1;if(S.lv&&(!best[key]||time<best[key])){best[key]=Math.round(time);store.set('best',best);nb=`レベル${S.lv}の最速勝利の新記録！ ${mmss(time)}<br>`}}}
+ else if(w===1)st[k==='v'?'v':'b']=(st[k==='v'?'v':'b']||0)+1;
+ store.set('stats',st);
+ const gx=G.ok*10+G.seen*5+G.can.length*15+G.maxc*3+(w===1?40+(k==='s'?S.lv*12:20):30),b0=XP,nw=CH.filter(c=>c.xp>b0&&c.xp<=b0+gx);XP+=gx;COIN+=n;save();
+ $('rt').textContent=k==='c'?(w===1?'ボスをたおした！':'タイムアップ！'):w===1?'かち！':w===2?'ひきわけ':'ナイスファイト！';if(note&&w===2)$('rt').textContent='おわり';
+ $('rs').textContent=(note?note+'　':'')+(k==='s'?`${G.c.ch.n}（${lvName()}）との勝負`:k==='v'?`${G.c.ch.n}との対戦　のこり体力 ${Math.max(0,Math.ceil(G.hp))} 対 ${Math.max(0,Math.ceil(G.ehp))}`:`${G.mates.length+1}人で協力　ボスの体力 のこり${clamp(Math.ceil(100*G.ehp/G.emax),0,100)}%`)+'　'+setName();
+ $('rst').innerHTML=tiles([['といた問題',n+'問'],['できるようになった',G.can.length+'問'],['最高連続正解',G.maxc+'問'],['コイン','＋'+n+'まい'],...(k==='c'?[['みんなで といた',n+(G.others||[]).reduce((a,o)=>a+o.n,0)+'問']]:[])]);
+ $('rgw').innerHTML=nb+grew();$('rxp').textContent=`けいけんち ＋${gx}`;$('rxb').style.width=xpPct()+'%';const nx=nextUnlock();$('rxn').textContent=nx?`つぎのなかままで あと${nx.xp-XP}`:'なかまが ぜんぶ そろいました';
+ $('unl').hidden=!nw.length;if(nw.length){$('unl').innerHTML=`<canvas width="260" height="260" style="width:130px;height:130px"></canvas><br>「${esc(nw[nw.length-1].n)}」が なかまになった！${nw.length>1?`（ほか${nw.length-1}体）`:''}`;thumb($('unl').firstChild,nw[nw.length-1]);setTimeout(SE.up,900)}
+ $('rsent').textContent='';const rc=recOn();
+ if(rc&&n){const av=G.times.length?G.times.reduce((a,b)=>a+b,0)/G.times.length:0;store.set('q2',[...store.get('q2',[]),{k:rc.k,d:today(),r:{i:rid(),b:rc.b,t:Math.round(Date.now()/1000),m:k,u:setName(),w,n,o:G.ok,x:Math.min(999,G.ng),c:G.can.length,av:Math.min(999,Math.round(av*10)/10)}}].slice(-100));$('rsent').textContent='先生に記録を送っています…';flush()}
+ const g0=G;setTimeout(()=>{if(G!==g0)return;hideBattle();page('res');$('again').focus()},calm?200:1500)}
+function hideBattle(){$('hud').hidden=$('panel').hidden=$('card').hidden=true;$('msg').textContent=''}
+/** もう一回：友達とのときは、同じ部屋の待ち合わせにもどる */
+$('again').onclick=async()=>{if(!G||G.kind==='s')return startSolo();if(!NET){goHome();return openRoom()}
+ const k=NET.k,b=$('again');b.disabled=true;$('rsent').textContent='部屋にもどっています…';clearTimeout(NET.t);const me=NET;
+ for(let i=0;i<8;i++){if(NET!==me)break;try{if(!me.busy)await api({a:'rpl',k,p:PID,g:me.g,d:{td:G.td,got:G.got,hp:G.hp,n:G.ok+G.seen,sk:G.sk,w:G.lastSk||'',fin:2}});const r=await api({a:'rjn',k,p:PID,l:look()});if(NET!==me)break;if(r.ok&&r.g!==G.net.g){NET={k:r.k,m:r.m,tl:r.tl,bl:r.bl,g:r.g,r:null};b.disabled=false;return lobby()}if(!r.ok&&!['busy'].includes(r.err)){$('rsent').textContent=errText(r.err);break}}catch{}await new Promise(f=>setTimeout(f,2500))}
+ b.disabled=false;if(NET===me)$('rsent').textContent='まだもどれません。少し待って、もう一度おしてください。'};
+function goHome(){stopNet();G=null;paused=false;hideBattle();page('home')}
+$('bye').onclick=$('quit').onclick=goHome;
+function pause(v){if(!G||G.ph==='end')return;$('stop').hidden=!v;paused=v&&G.kind==='s';if(v)$('cont').focus()}
+$('pause').onclick=()=>pause(true);$('cont').onclick=()=>pause(false);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&G&&G.ph!=='end'&&G.kind==='s')pause(true)});
+
+/* ===== 絵 ===== */
+const BOSS={n:'ナゾトキ大まおう',k:'ボス',c:'#7b3fe4',b:'#d9c6ff',ear:'horn2',acc:'crown',ac:'#ffd23f',mouth:'teeth',tail:'dragon',fx:'#ff4f8b',mv:''};
+const cv=$('cv'),g=cv.getContext('2d');let W=1,H=1,parts=[],T=0,shake=0;
+const fit=()=>{const r=cv.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);W=Math.max(1,r.width);H=Math.max(1,r.height);cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0)};
+new ResizeObserver(fit).observe($('arena'));fit();
+const ST={s:{a:'#2f7bff',b:'#bfe6ff',h:'#4fbf73',f:'#ffd88a',l:'#f3b95c',s:'#fff6b0'},v:{a:'#4a2ab8',b:'#ff9fd0',h:'#3a2386',f:'#8f7bf0',l:'#6a5bd0',s:'#ffe7a3'},c:{a:'#8f1f3a',b:'#ffb347',h:'#4a1830',f:'#ffb04a',l:'#e07f2c',s:'#fff1a8'}};
+function bg(){const st=ST[G?G.kind:S.play],gy=H*.7,gr=g.createLinearGradient(0,0,0,gy);gr.addColorStop(0,st.a);gr.addColorStop(1,st.b);g.fillStyle=gr;g.fillRect(0,0,W,gy+1);
+ g.save();g.translate(W/2,gy*.95);g.globalAlpha=.16;g.fillStyle='#fff';g.rotate(calm?0:T*.05);for(let i=0;i<12;i++){g.rotate(Math.PI/6);g.beginPath();g.moveTo(0,0);g.lineTo(-W*.08,-W*1.2);g.lineTo(W*.08,-W*1.2);g.fill()}g.restore();
+ g.beginPath();g.arc(W*.5,gy*.6,Math.min(W,H)*.2,0,7);g.fillStyle=st.s;g.fill();
+ g.fillStyle=st.h;g.beginPath();g.moveTo(0,gy);for(let i=0;i<=10;i++)g.quadraticCurveTo(W*(i-.5)/10,gy-H*(.1+.06*Math.sin(i*2.3)),W*i/10,gy-H*.04);g.lineTo(W,gy+1);g.fill();
+ g.fillStyle=st.f;g.fillRect(0,gy,W,H-gy);g.strokeStyle=st.l;g.lineWidth=3;for(let i=-6;i<=6;i++){g.beginPath();g.moveTo(W/2+i*W*.05,gy);g.lineTo(W/2+i*W*.22,H);g.stroke()}for(let i=1;i<4;i++){const y=gy+(H-gy)*i*i/16;g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}}
+function pos(P){const side=P===G.c?1:0,big=side&&G.kind==='c',s=Math.min(H*.2,W*.13)*(big?1.6:1),dir=side?-1:1,ax=P.a>=0?Math.sin(Math.min(1,P.a)*Math.PI)*W*.36:0;return{x:(side?W*(big?.72:.76):W*.24)+dir*ax-dir*P.kb*s*.35,y:H*.88-s*.9,s,dir}}
+function body(P,p,T2){g.save();g.translate(p.x,p.y+Math.sin(T2*3)*p.s*.03);g.fillStyle='rgba(23,19,31,.3)';g.beginPath();g.ellipse(0,p.s*.98,p.s*.55,p.s*.12,0,0,7);g.fill();
+ if(P.aura>0){g.globalAlpha=Math.min(1,P.aura)*.55;g.fillStyle=P.ac;g.beginPath();g.ellipse(0,0,p.s*(1.1+.15*Math.sin(T*20)),p.s*1.35,0,0,7);g.fill();g.globalAlpha=1}
+ g.scale(p.dir*p.s,p.s);if(P.hit>0&&!calm)g.rotate(-P.hit*.25);if(P.hit>.3&&!calm&&Math.floor(T*24)%2)g.globalAlpha=.45;drawF(g,P.ch,T2,false,P.cs);g.restore()}
+function burst(x,y,n,col,big){for(let i=0;i<n;i++){const a=Math.random()*7,v=(80+Math.random()*320)*(big?1.4:1),c=col==='rainbow'?pick(['#ff5d8f','#ffb21f','#ffe14f','#4fd27a','#4fb2ff','#9a6bff']):pick([col,'#fff','#ffe14a']);parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-120,l:.5+Math.random()*.5,r:3+Math.random()*(big?10:6),c,a})}}
+function num(P,v,c='#fff'){const p=pos(P);G.fx.push({x:p.x,y:p.y-p.s*1.2,t:0,v,c})}
+let prev=0;
+function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-prev)/1000);
+ /* 友達とのときは、画面がかくれていても時計を進める */
+ if(G&&G.net&&now-prev>50)dt=Math.min(30,(now-prev)/1000);prev=now;if(paused)dt=0;T+=Math.min(dt,.05);
+ if(G)tick(dt);if(G||!$('home').hidden||!$('lob').hidden||!$('res').hidden)draw(dt)}
+function tick(dt){G.now+=dt;if(G.mt>0&&(G.mt-=dt)<=0&&G.ph!=='count')$('msg').textContent='';
+ if(G.ph==='count'){G.cd-=dt;const c=Math.ceil(G.cd-.6),m=G.cd>.6?(c>3?'もうすぐ！':String(c)):'ファイト！';if($('msg').textContent!==m){$('msg').textContent=m;m==='ファイト！'?SE.go():SE.count()}if(G.cd<=0){G.t0=G.now;G.mt=.5;nextQ()}}
+ else if(G.ph==='next'&&G.now>=G.nx){if(G.kind==='s'&&G.ehp<=0)finish(1);else nextQ()}
+ if(G.ph==='q'){if($('ans').className&&G.lock<=G.now)$('ans').className='';if(G.kind==='s'&&G.now>=G.cpu.at)cpuTurn()}
+ if(G.ph!=='end'&&G.ph!=='count'){let s=G.now-G.t0;if(G.net){s=Math.max(0,G.left-s);if(s<=0)zero();
+   if(G.kind==='c'&&G.ph!=='zero'&&(G.bat-=dt)<=0){G.bat=12+Math.random()*4;if(!G.tired){hurt(12);bars();endCheck()}}}$('clock').textContent=mmss(G.net?Math.ceil(s):s)}
+ else if(G.ph==='count')$('clock').textContent=mmss(G.net?G.left:0);
+ for(const w of G.sw){w.t+=dt;w.A.a=w.t/.5;if(!w.done&&w.t>=.25){w.done=1;w.B.hit=1;w.B.kb=1;const p=pos(w.B);burst(p.x,p.y-p.s*.3,w.sp?60:26,w.fx,w.sp);num(w.B,String(Math.max(1,Math.round(w.d))));shake=w.sp?.35:.18;w.sp?SE.big():SE.hit();if(w.B===G.p)SE.ouch()}if(w.t>=.5)w.A.a=-1}
+ G.sw=G.sw.filter(w=>w.t<.5);for(const P of[G.p,G.c]){P.hit=Math.max(0,P.hit-dt*2.5);P.kb=Math.max(0,P.kb-dt*3);P.aura=Math.max(0,P.aura-dt*.8)}}
+function draw(dt){g.save();if(shake>0){if(!calm)g.translate((Math.random()-.5)*14*shake,(Math.random()-.5)*14*shake);shake-=dt}bg();
+ if(!G){if(!$('home').hidden){const r=$('mid').getBoundingClientRect(),t=$('mid').children[0].getBoundingClientRect().bottom,b=$('who').getBoundingClientRect().top,s=Math.max(30,Math.min(r.width*.42,(b-t)/2.9));g.save();g.translate(r.left+r.width/2,b-s*1.05+Math.sin(T*2.4)*s*.03);g.fillStyle='rgba(23,19,31,.3)';g.beginPath();g.ellipse(0,s*.98,s*.6,s*.12,0,0,7);g.fill();g.scale(s,s);drawF(g,CH[S.ch],T,false,wear());g.restore()}}
+ else if(G.ph!=='end'||$('res').hidden){G.mates.forEach((m,i)=>{const s=Math.min(H*.11,W*.075);body(m,{x:W*(.08+.085*(i%5)),y:H*.8-s*.9-(i%2)*s*.5,s,dir:1},T+i)});
+  const a=G.sw[0];for(const P of a&&a.A===G.p?[G.c,G.p]:[G.p,G.c])body(P,pos(P),T+(P===G.c?1.3:0));
+  if(a&&a.sp&&a.t>.15){const p=pos(a.A),q=pos(a.B),cs=a.fx==='rainbow'?['#ff5d8f','#ffb21f','#ffe14f','#4fd27a','#4fb2ff']:[a.fx,'#fff'];g.save();g.globalAlpha=Math.max(0,1.2-a.t*2.4);g.lineCap='round';cs.forEach((c,i)=>{g.strokeStyle=c;g.lineWidth=(cs.length-i)*p.s*.12;g.beginPath();g.moveTo(p.x,p.y-p.s*.3);g.lineTo(q.x,q.y-q.s*.3);g.stroke()});g.restore()}
+  G.fx=G.fx.filter(f=>(f.t+=dt)<1);for(const f of G.fx){g.save();g.globalAlpha=1-f.t;g.font=`400 ${Math.max(24,H*.07)}px "Dela Gothic One",sans-serif`;g.textAlign='center';g.lineWidth=7;g.strokeStyle=INK;g.fillStyle=f.c;g.strokeText(f.v,f.x,f.y-f.t*50);g.fillText(f.v,f.x,f.y-f.t*50);g.restore()}}
+ parts=parts.filter(p=>(p.l-=dt)>0);for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=600*dt;g.save();g.translate(p.x,p.y);g.rotate(p.a+T*5);g.globalAlpha=Math.min(1,p.l*3);g.fillStyle=p.c;g.fillRect(-p.r/2,-p.r/2,p.r,p.r*.7);g.restore()}g.restore()}
+
+if(!unlocked(S.ch))S.ch=0;EQ=EQ.filter(id=>WO[id]);if(EQ.length<2)EQ=['a0','h0'];
+page('home');const route=()=>{if(location.hash==='#sensei'&&!G)openTea()};route();addEventListener('hashchange',route);if(EP)setTimeout(flush,1500);requestAnimationFrame(frame);

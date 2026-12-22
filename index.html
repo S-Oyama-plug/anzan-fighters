@@ -1,699 +1,109 @@
 <!DOCTYPE html>
-<html lang="ja"><head><meta charset="utf-8">
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>あんざんファイターズ</title>
-<meta name="claude:search" content="暗算の答えを先に出したほうが攻撃できる、CPU対戦の算数バトルゲーム。基礎計算・分数の計算・その他の種類と小学1〜6年の学年を選んで始め、テンキーか4択で答える。CPUの強さは10段階。経験値で動物やロボのファイターが解放される。授業モードには、クラス全員やグループで大きなボスを倒すボス戦もある。授業モードでは先生が単元を選んで作った6けたの授業コードで参加し、結果が先生用画面に集まる。計算ゲーム、算数格闘ゲーム。">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+<meta name="claude:search" content="小学1〜6年の暗算バトルゲーム。計算の答えを出すとキャラクターがこうげきする。必殺技を2つセットでき、ガチャで必殺技とコスチュームを集める。コンピューターとの勝負、友達との1対1の対戦、2〜6人の協力がある。">
+<meta name="description" content="暗算の答えを出してこうげきする算数バトルゲーム。小学1〜6年。CPUとの対戦、1人1台での友達との対戦と協力。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap">
 <style>
-:root{color-scheme:light;--ink:#1d1446;--sky:#2fb4ff;--sun:#ffd23f;--pink:#ff4f8b;--paper:#fff;--soft:#eef0ff;--ok:#1fb86a}
-*{box-sizing:border-box;min-width:0}
-html,body{height:100%}
-body{margin:0;background:var(--sky);color:var(--ink);font:500 16px/1.55 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Yu Gothic UI",sans-serif;overflow:hidden}
-button{font-family:inherit;font-weight:800;font-size:16px;line-height:1.2;color:var(--ink);background:var(--soft);border:0;border-radius:12px;min-height:44px;padding:8px 14px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
-button:hover{filter:brightness(.96)}button:active{transform:translateY(2px)}button:disabled{opacity:.45;cursor:default}
-:focus-visible{outline:3px solid #0a3cff;outline-offset:2px}
-.go{background:var(--sun);box-shadow:0 4px 0 #c79a00}
-[hidden]{display:none!important}
+:root{color-scheme:light;--ink:#17131f;--y:#ffe14a;--red:#ff3b30;--dk:#17131fd9;--T:"Dela Gothic One","Hiragino Sans","BIZ UDPGothic","Noto Sans JP",sans-serif}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%;overscroll-behavior:none}
+body{margin:0;background:var(--ink);color:#fff;font:700 17px/1.5 "Hiragino Sans","BIZ UDPGothic","Yu Gothic","Noto Sans JP",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+button,select,input{font:inherit;color:inherit;min-height:44px;border-radius:10px;border:3px solid #fff;background:var(--dk);padding:4px 14px}
+button{cursor:pointer;touch-action:manipulation;line-height:1.3}button:active{transform:translateY(2px)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:4px solid var(--y);outline-offset:2px}button:disabled{opacity:.45;cursor:default}
+button.go{background:var(--red)}button[aria-pressed=true]{background:#fff;color:var(--ink)}
+input,select{background:#fff;color:var(--ink)}
+.t{font-family:var(--T);font-weight:400;paint-order:stroke fill;-webkit-text-stroke:.2em var(--ink);stroke-linejoin:round}
 .fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1;margin:0 .08em;font-size:.72em}.fr i{font-style:normal;padding:0 .12em}.fr i:first-child{border-bottom:.08em solid currentColor;padding-bottom:.06em}.fr i:last-child{padding-top:.06em}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style><script src="config.js?v=2"></script></head><body>
-<style>
-#app{height:100dvh;display:flex;flex-direction:column}
-#arena{position:relative;flex:1;overflow:hidden;min-height:240px}
-#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
-#hud{position:absolute;inset:0 0 auto;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:start;padding:10px 12px}
-.side{display:grid;gap:4px}.side.r{text-align:right}
-.nm{font-weight:800;color:#fff;text-shadow:0 0 3px var(--ink),0 0 3px var(--ink),0 1px 2px var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hp{height:18px;border:3px solid var(--ink);border-radius:10px;background:#3a2f6b;overflow:hidden}.hp i{display:block;height:100%;background:var(--sun);transition:width .3s}
-.side.r .hp i{margin-left:auto}
-#mid{display:grid;justify-items:center;gap:4px}
-#clock{font:400 18px/1 "Dela Gothic One",sans-serif;color:#fff;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill}
-#pause{min-height:36px;padding:4px 10px;font-size:14px}
-#card{position:absolute;left:50%;top:clamp(64px,12%,96px);transform:translateX(-50%);background:#fff;border:5px solid var(--ink);border-radius:18px;padding:6px 22px 8px;font:400 clamp(30px,6.4vw,58px)/1.25 "Dela Gothic One","M PLUS Rounded 1c",sans-serif;white-space:nowrap;max-width:96%;box-shadow:0 6px 0 rgba(29,20,70,.35)}
-#card.word{font-size:clamp(22px,4.6vw,40px)}
-#card.shake{animation:sh .35s}@keyframes sh{25%{transform:translateX(calc(-50% - 10px))}75%{transform:translateX(calc(-50% + 10px))}}
-#gbox{position:absolute;left:8px;bottom:8px;background:rgba(255,255,255,.92);border:3px solid var(--ink);border-radius:12px;padding:6px 10px;font-size:13px;font-weight:800;display:grid;gap:3px;min-width:160px}
-.gb{display:grid;grid-template-columns:5.6em minmax(0,1fr) 3.4em;white-space:nowrap;gap:6px;align-items:center}.gb.me{color:#e5285e}.gb i{display:block;height:10px;border-radius:5px;background:#3a2f6b;overflow:hidden}.gb i b{display:block;height:100%;background:var(--pink)}
-#msg{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);width:max-content;max-width:94%;text-align:center;color:#fff;font:400 clamp(26px,6vw,52px)/1.2 "Dela Gothic One",sans-serif;-webkit-text-stroke:9px var(--ink);paint-order:stroke fill;pointer-events:none}
-#msg small{display:block;font-size:.5em;-webkit-text-stroke:6px var(--ink)}
-#panel{background:#fff;padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom))}
-#ans{max-width:560px;margin:0 auto 8px;min-height:56px;border:4px solid var(--ink);border-radius:14px;padding:2px 14px;font:400 32px/1.5 "Dela Gothic One",sans-serif;display:flex;align-items:center;white-space:nowrap;overflow:hidden}
-#ans small{font:500 15px/1.4 "M PLUS Rounded 1c",sans-serif;color:#5b5480}
-#ans.lock{background:#ffe1ea;border-color:var(--pink)}
-#pad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;max-width:560px;margin:auto}
-#pad button{min-height:54px;font-size:24px;padding:4px}#pad .sm{font-size:16px}#pad .go{grid-column:span 2;font-size:20px}
-#choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:640px;margin:auto}
-#choices button{min-height:74px;font:400 clamp(22px,5vw,34px)/1.2 "Dela Gothic One",sans-serif;border:4px solid transparent}
-#choices button.ng{background:#ffd0dc;border-color:var(--pink)}#choices button.ok{background:#c9f5dc;border-color:var(--ok)}
-@media (min-width:900px) and (min-aspect-ratio:4/3){#app{flex-direction:row}#panel{width:min(440px,38vw);display:flex;flex-direction:column;justify-content:center}#pad button{min-height:64px}#choices{grid-template-columns:1fr}}
-@media (max-height:640px){#pad button{min-height:44px;font-size:20px}#choices button{min-height:56px}#ans{min-height:46px;font-size:26px}}
-</style>
-<div id="app">
-<div id="arena"><canvas id="cv" aria-hidden="true"></canvas>
-<div id="hud" hidden><div class="side"><span class="nm" id="pn"></span><div class="hp"><i id="php"></i></div></div>
-<div id="mid"><span id="clock">0:00</span><button id="pause">とめる</button></div>
-<div class="side r"><span class="nm" id="cn"></span><div class="hp"><i id="chp"></i></div></div></div>
-<div id="card" hidden></div>
-<div id="gbox" hidden></div>
-<div id="msg" role="status" aria-live="polite"></div></div>
-<div id="panel" hidden>
-<div id="padwrap"><div id="ans" aria-live="polite"></div><div id="pad"></div></div>
-<div id="choices"></div>
-</div></div>
+.coin{display:inline-block;width:1.05em;height:1.05em;border-radius:50%;background:var(--y);border:.2em solid #e89a00;vertical-align:-.18em;margin-right:.3em}
+.bar{height:10px;border-radius:9px;background:#fff4;overflow:hidden}.bar i{display:block;height:100%;background:var(--y);transition:width .5s}
+.v{position:fixed;inset:0;overflow:auto}
+.sh{position:fixed;inset:0;overflow:auto;background:#17131fd9;z-index:5;padding:14px;display:grid;place-items:center}
+.sh>div{width:min(100%,860px);background:#2a2438;border:4px solid #fff;border-radius:18px;padding:16px 20px}
+.sh h2,.in h2{font-size:clamp(26px,4.6vw,44px);line-height:1.25;margin:4px 0 8px}h3{font-size:17px;margin:16px 0 6px}
+.hd{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.hd h2{margin:0;flex:1}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>button{flex:1 1 130px}.nt{font-size:14px;font-weight:400;margin:6px 0 0}
+#app{height:100dvh;display:flex;flex-direction:column}#arena{position:relative;flex:1;overflow:hidden;min-height:230px}#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* ホーム */
+#home{display:grid;grid-template:auto minmax(0,1fr) auto/clamp(92px,17vw,190px) minmax(0,1fr) clamp(92px,17vw,190px);gap:8px 10px;padding:12px 14px max(12px,env(safe-area-inset-bottom));overflow:hidden}
+#top{grid-column:1/-1;display:flex;gap:10px;align-items:stretch;flex-wrap:wrap}#top>*{background:var(--dk);border-radius:12px;padding:6px 12px}
+#rank{background:var(--y)!important;color:var(--ink);font:400 20px/1.2 var(--T);display:grid;place-items:center}#xp{flex:1 1 200px;font-size:14px}#coin{font-size:22px;display:flex;align-items:center}#top button{border-width:2px;font-size:15px}
+h1{margin:0;white-space:nowrap;font-size:clamp(23px,4.4vw,50px);line-height:1.02;transform:skewX(-8deg) rotate(-3deg);pointer-events:none;text-align:center}h1 b{font-weight:400;color:var(--y)}
+.col{display:grid;gap:8px;align-content:center;z-index:1}.col>span{font-size:13px;background:var(--dk);border-radius:8px;padding:2px 8px;justify-self:start}
+.col>button{min-height:58px;padding:4px 8px;font-size:15px;transform:skewX(-4deg);box-shadow:0 4px 0 #0006}.col svg{width:26px;height:26px;display:block;margin:auto}
+#mid{display:grid;grid-template-rows:auto 1fr auto;justify-items:center;text-align:center;min-height:0}#who{white-space:nowrap;background:var(--dk);border-radius:99px;padding:2px 16px;align-self:end}
+#bot{grid-column:1/-1;display:grid;gap:8px}#modes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:760px;width:100%;margin:auto}#modes button{font:400 clamp(17px,2.8vw,26px)/1.2 var(--T);min-height:58px;transform:skewX(-6deg);padding:4px;background:var(--c)}#modes button[aria-pressed=true]{background:var(--c);color:#fff;border-color:var(--y);outline:4px solid var(--ink);box-shadow:0 0 0 8px var(--y)}#modes button[aria-pressed=false]{filter:brightness(.72)}#modes small{display:block;font:700 12px/1.3 "Hiragino Sans","BIZ UDPGothic",sans-serif}
+#gob{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:10px;max-width:760px;width:100%;margin:6px auto 0}#setb{font-size:16px}#setb small{display:block;font-size:12px;font-weight:400}#go{font:400 clamp(24px,4vw,36px)/1.2 var(--T);min-height:64px}
+#recb{background:#1fa55a!important;color:#fff}
+/* 必殺技カード */
+.wz{position:relative;display:grid;justify-items:center;gap:2px;background:var(--c);color:#fff;border-radius:10px;padding:8px 6px;line-height:1.25;text-align:center;border:4px solid #b9c2d6;width:100%}.wz svg{width:34px;height:34px}.wz b{font-size:14px}.wz small{font-size:11px;background:#17131f99;border-radius:99px;padding:0 8px}
+.wz.r1{border-color:var(--y)}.wz.r2{border-color:#fff;outline:3px solid #ff5d8f;box-shadow:0 0 0 6px #4fd2ff}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:14px;margin:12px 0}
+.grid .wz,.slots .wz{margin-bottom:8px}.grid>button{padding:10px;border-width:3px;background:#17131f;display:grid;align-content:start;gap:4px;font-size:13px}.grid>button[aria-pressed=true]{background:var(--y);color:var(--ink);border-color:var(--red)}.grid>button.no{opacity:.55}.grid canvas{width:100%;max-width:120px;aspect-ratio:1;margin:auto;display:block;background:#fff;border-radius:8px}.grid small{font-weight:400;font-size:12px}
+.slots{display:grid;grid-template-columns:1fr 1fr;gap:12px}.slots button{padding:10px;background:#17131f}.slots button[aria-pressed=true]{border-color:var(--red);background:var(--y);color:var(--ink)}
+/* バトル */
+#hud{position:absolute;inset:0 0 auto;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:start;padding:10px 12px}.nm{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 0 3px #000,0 0 3px #000}.r{text-align:right}
+.hp{height:24px;border:3px solid #fff;border-radius:8px;background:var(--dk);overflow:hidden;position:relative}.hp i{display:block;height:100%;background:#35d07f;transition:width .3s}.r .hp i{margin-left:auto;background:var(--red)}.hp i.low{background:#ff9f1f}.hp span{position:absolute;inset:0;text-align:center;font-size:13px;line-height:18px;text-shadow:0 0 3px #000,0 0 3px #000}
+.st{font-size:13px;min-height:20px}.st b{background:var(--red);border-radius:99px;padding:1px 9px;margin-right:4px}.st b.d{background:#7a3fe0}
+#cm{display:grid;justify-items:center;gap:4px}#clock{font-size:24px;line-height:1.1}#pause{min-height:38px;padding:0 12px;font-size:14px;border-width:2px;border-radius:99px}
+#card{position:absolute;left:50%;top:clamp(84px,17%,120px);transform:translateX(-50%);background:#fff;color:var(--ink);border:5px solid var(--ink);outline:3px solid #fff;border-radius:16px;padding:6px 22px 8px;font:400 clamp(30px,6.2vw,58px)/1.25 var(--T);white-space:nowrap;max-width:94%;text-align:center}
+#card.word{font-size:clamp(21px,4.4vw,38px)}#card.shake{animation:sk .35s}@keyframes sk{25%{transform:translateX(calc(-50% - 10px))}75%{transform:translateX(calc(-50% + 10px))}}
+#card .hint{display:block;border-top:3px dashed #c9c4d6;margin-top:6px;padding-top:6px;font:700 clamp(16px,2.6vw,21px)/1.5 "Hiragino Sans","BIZ UDPGothic","Noto Sans JP",sans-serif;white-space:normal;width:min(24em,78vw);max-width:100%}#card .tag{display:block;font:700 14px/1.4 "Hiragino Sans",sans-serif;color:var(--red)}
+#msg{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%) skewX(-8deg);width:max-content;max-width:94%;text-align:center;font-size:clamp(26px,6vw,56px);line-height:1.2;pointer-events:none}#msg small{display:block;font-size:.5em}
+#panel{background:var(--ink);padding:10px 12px max(10px,env(safe-area-inset-bottom));display:grid;gap:8px;align-content:center;justify-items:center}#panel>*{width:100%;max-width:560px}
+#sks{display:grid;grid-template-columns:1fr 1fr;gap:8px}#sks button{background:var(--c);display:grid;grid-template-columns:28px 1fr;align-items:center;gap:6px;text-align:left;padding:4px 8px;font-size:14px;min-height:50px}#sks svg{width:28px;height:28px}#sks button:disabled{filter:grayscale(.7)}#sks button:not(:disabled){border-color:var(--y);animation:gl .6s infinite alternate}@keyframes gl{to{box-shadow:0 0 0 5px #ffe14a88}}
+#gau{display:grid;grid-template-columns:auto repeat(5,1fr);gap:4px;align-items:center;font-size:13px}#gau i{height:12px;background:#fff3;border-radius:4px;transform:skewX(-14deg)}#gau i.on{background:var(--y)}
+#hintb{min-height:42px;background:#2a6fe0;border-width:2px;font-size:15px}
+#ans{height:54px;background:#fff;color:var(--ink);border-radius:12px;border:4px solid #fff;padding:0 14px;font:400 30px/46px var(--T);white-space:nowrap;overflow:hidden}#ans small{font:400 15px/46px "Hiragino Sans",sans-serif;color:#6a6478;vertical-align:top}#ans.lock{background:#ffd3cf;border-color:var(--red)}
+#pad{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#pad button{min-height:52px;font-size:24px;padding:2px}#pad .sm{font-size:16px}#pad .go{grid-column:span 2;font:400 20px/1.2 var(--T)}
+#cho{display:grid;grid-template-columns:1fr 1fr;gap:8px}#cho button{min-height:70px;font:400 clamp(22px,5vw,34px)/1.2 var(--T);background:#fff;color:var(--ink)}#cho button.off{opacity:.25}
+@media(min-width:860px) and (min-aspect-ratio:5/4){#app{flex-direction:row}#panel{width:min(430px,38vw)}#pad button{min-height:58px}#cho{grid-template-columns:1fr}#cho button{min-height:58px}}
+@media(max-height:700px){#pad button{min-height:42px;font-size:20px}#cho button{min-height:50px}#ans{height:44px;line-height:36px;font-size:25px}#ans small{line-height:36px}#sks button{min-height:42px}#panel{gap:5px}#hintb{min-height:36px}}
+@media(max-width:560px){#home{grid-template-columns:100px minmax(0,1fr) 100px}.col .wz b{font-size:11px}.col .wz{padding:6px 2px}.col>button{padding:4px 3px;overflow-wrap:anywhere}#pad button{min-height:44px}#home{padding:10px 8px;gap:6px}#rank{font-size:16px}.col>button{font-size:13px;min-height:50px}.wz b{font-size:12px}#top>*{padding:4px 8px}#coin{font-size:18px}#top button{font-size:13px}.wz svg{width:26px;height:26px}}
+/* 結果・部屋・先生 */
+.in{max-width:920px;margin:auto;padding:18px;text-align:center}#rt{font-size:clamp(44px,10vw,100px);transform:skewX(-8deg);margin:4px 0}#rsent:empty{display:none}.sts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0}.sts div{background:var(--dk);border-radius:12px;padding:8px;font-size:14px}.sts b{display:block;font:400 28px/1.2 var(--T);color:var(--y)}
+.pn{background:var(--dk);border-radius:12px;padding:10px 14px;margin:10px 0}#lpl{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin:12px 0}#lpl div{background:#fff;color:var(--ink);border:5px solid var(--y);border-radius:16px;padding:6px 12px;min-width:130px}#lpl canvas{width:120px;height:120px;display:block;margin:auto}
+.big{font:400 clamp(70px,20vw,170px)/1 var(--T);color:var(--y);letter-spacing:.06em}.num{font-size:28px;text-align:center;letter-spacing:.2em;width:100%;min-height:58px}
+table{border-collapse:collapse;width:100%;font-size:15px;background:#fff;color:var(--ink);border-radius:8px}th,td{padding:6px 8px;border-bottom:1px solid #d9d5e2;text-align:left;white-space:nowrap}.sc{overflow-x:auto}
+#gm{display:grid;justify-items:center;gap:12px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}#gm>div{width:100%;max-width:190px;animation:po .4s cubic-bezier(.2,1.8,.5,1) both;font-size:14px;text-align:center}@keyframes po{from{transform:scale(0) rotate(-40deg)}}#gm canvas{width:100%;aspect-ratio:1;background:#fff;border-radius:12px;border:5px solid #b9c2d6}#gm .r1 canvas{border-color:var(--y)}#gm .r2 canvas{border-color:#ff5d8f;outline:4px solid #4fd2ff}#gm em{font-style:normal;color:var(--y);display:block}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<div id="app"><div id="arena"><canvas id="cv" aria-hidden="true"></canvas>
+<div id="hud" hidden><div><span class="nm" id="pn"></span><div class="hp"><i id="php"></i><span id="pht"></span></div><div class="st" id="pst"></div></div>
+<div id="cm"><span id="clock" class="t">0:00</span><button id="pause">とめる</button></div>
+<div class="r"><span class="nm" id="cn"></span><div class="hp"><i id="chp"></i><span id="cht"></span></div><div class="st" id="cst"></div></div></div>
+<div id="card" hidden></div><div id="msg" class="t" role="status" aria-live="polite"></div></div>
+<div id="panel" hidden><div id="gau"></div><div id="sks"></div><button id="hintb">ヒントを見る</button><div id="ans"></div><div id="pad"></div><div id="cho"></div></div></div>
 
-<style>
-.ov{position:fixed;inset:0;overflow-y:auto;display:flex;padding:18px 14px}
-.box{margin:auto;width:100%;max-width:820px}
-h1{font:400 clamp(40px,10vw,82px)/1 "Dela Gothic One",sans-serif;color:#fff;margin:0 0 6px;text-align:center;-webkit-text-stroke:12px var(--ink);paint-order:stroke fill}
-.lead{text-align:center;margin:0 auto 14px;font-weight:800;color:#fff;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill}
-.sheet{background:#fff;border-radius:20px;padding:18px}
-h2{font:400 26px/1.2 "Dela Gothic One",sans-serif;margin:0 0 10px}
-h3{font-size:17px;margin:18px 0 8px}
-.rank{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center;background:var(--soft);border-radius:14px;padding:10px 14px}
-.rank b{font:400 30px/1 "Dela Gothic One",sans-serif}.xpbar{height:14px;border-radius:7px;background:#d6d9f5;overflow:hidden}.xpbar i{display:block;height:100%;background:var(--pink);transition:width .6s}
-.rank small{grid-column:2;color:#4d4675}
-.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{flex:1 1 72px}
-.chips button[aria-pressed=true],.lvs button[aria-pressed=true],.mode button[aria-pressed=true]{background:var(--ink);color:#fff}
-#units h4{margin:12px 0 6px;font-size:15px}#units h4:first-child{margin-top:0}
-.units{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px}
-.units div{display:flex;gap:10px;align-items:center;background:var(--soft);border-radius:12px;padding:6px 12px;min-height:46px}
-.units span{flex:1;font-size:14px;line-height:1.35}.units em{font-style:normal;font:400 17px/1.2 "Dela Gothic One",sans-serif;white-space:nowrap}
-.units .g{font-weight:800;color:#5b5480;font-size:12px;display:block}
-.lvs{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}.lvs button{padding:4px 0}
-.mode{display:flex;gap:8px}.mode button{flex:1}
-.roster{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
-.roster button{display:grid;justify-items:center;gap:2px;padding:6px;border:4px solid transparent;background:var(--soft)}
-.roster button[aria-pressed=true]{border-color:var(--pink);background:#fff0f6}
-.roster canvas{width:84px;height:84px}.roster b{font-size:14px}.roster small{font-size:12px;font-weight:500;color:#4d4675}
-.pm{margin-top:14px}.pm button{min-height:52px;font-size:17px}
-.idrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-#lcode,#tkey{font-family:inherit;font-size:22px;font-weight:800;letter-spacing:.15em;width:8.5em;min-height:48px;border:3px solid var(--ink);border-radius:12px;padding:4px 10px;color:var(--ink);background:#fff}
-#tkey{font-size:16px;letter-spacing:.05em;width:10em}
-select{font-family:inherit;font-size:16px;min-height:48px;border:3px solid var(--ink);border-radius:12px;padding:4px 8px;background:#fff;color:var(--ink)}
-#start{position:sticky;bottom:8px;z-index:1;width:100%;font-size:24px;min-height:62px;margin-top:16px}
-.note{font-size:14px;color:#4d4675;margin:8px 0 0}
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 20px}
-@media(max-width:520px){.lvs{grid-template-columns:repeat(5,minmax(0,1fr))}}
-</style>
-<div class="ov" id="menu"><div class="box">
-<h1>あんざん<br>ファイターズ</h1><p class="lead">計算を先にといて、こうげきだ！</p>
-<div class="sheet">
-<div class="rank"><b id="rk">1</b><div><strong id="rkname">ランク</strong><div class="xpbar"><i id="xpb"></i></div></div><small id="xpnote"></small></div>
-<div class="mode pm" id="pm"><button data-p="self">自主学習モード</button><button data-p="class">授業モード</button></div>
-<div id="selfbox"><h3>1　問題の種類（いくつでも選べます）</h3><div class="chips" id="cats"></div>
-<h3>2　学年（いくつでも選べます）</h3><div class="chips" id="grades"></div></div>
-<div id="classbox" hidden><h3>授業コードと出席番号</h3><div class="idrow"><input id="lcode" inputmode="numeric" maxlength="6" placeholder="6けたの数字" autocomplete="off" aria-label="授業コード"><select id="lban" aria-label="出席番号"></select><span>番</span></div><p class="note" id="lmsg"></p></div>
-<h3>出る問題</h3><p class="note" id="unote" style="margin:0 0 8px"></p><div id="units"></div>
-<div class="two"><div id="lvwrap"><h3>CPUの強さ</h3><div class="lvs" id="lvs"></div><p class="note" id="lvnote"></p></div>
-<div><h3>答え方</h3><div class="mode" id="mode"><button data-m="pad">テンキー</button><button data-m="ch">4つから選ぶ</button></div><p class="note" id="best"></p></div></div>
-<h3>ファイター</h3><div class="roster" id="roster"></div>
-<button id="start" class="go">バトル開始！</button>
-<p class="note">テンキーのときは、キーボードの数字と Enter でも答えられます。「4つから選ぶ」は1〜4のキーでも選べます。記録と経験値は、このタブレット（ブラウザ）に保存されます。</p>
-<div class="mode" style="margin-top:10px"><button id="snd"></button><button id="recs">きろく</button></div>
-<p class="note"><a href="#sensei" id="tlink" style="color:var(--ink);font-weight:800">先生用：授業コードを作る・結果を見る</a></p>
-</div></div></div>
+<main id="home" class="v">
+<div id="top"><div id="rank"></div><div id="xp"><span id="xpt"></span><div class="bar"><i id="xpb"></i></div></div><div id="coin"></div><button id="recb" hidden></button><button id="optb">設定</button></div>
+<div class="col" id="left"><span>セット中の必殺技</span><button id="eq0"></button><button id="eq1"></button></div>
+<div id="mid"><h1 class="t">あんざん<br><b>ファイターズ</b></h1><div></div><div id="who"></div></div>
+<div class="col"><button id="g1" style="background:#e0457f">必殺技ガチャ</button><button id="g2" style="background:#ff7a1a">コスチュームガチャ</button><button id="zoob" style="background:#3569e0">なかま・きせかえ</button><button id="logb">きろく</button></div>
+<div id="bot"><div id="modes"><button data-m="s" style="--c:#ff7a1a">ひとりで<small>コンピューターと勝負</small></button><button data-m="v" style="--c:#7a3fe0">対戦<small>友達と1対1</small></button><button data-m="c" style="--c:#2a9d4e">協力<small>みんなでボスをたおす</small></button></div>
+<div id="gob"><button id="setb"></button><button id="go" class="go"></button></div></div></main>
 
-<style>
-#result h2{font-size:clamp(40px,10vw,64px);margin:0}
-.win{color:var(--pink)}.lose{color:#5b5480}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0}
-.stats div{background:var(--soft);border-radius:12px;padding:8px 12px}.stats b{display:block;font:400 26px/1.15 "Dela Gothic One",sans-serif}
-#newbest{font-weight:800;color:var(--pink)}
-#unlock{background:#fff5c9;border-radius:14px;padding:10px 14px;margin-top:10px;display:flex;gap:12px;align-items:center}#unlock canvas{width:84px;height:84px;flex:none}
-.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.row button{flex:1 1 150px}
-table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #e3e5f7}
-</style>
-<div class="ov" id="result" hidden><div class="box sheet">
-<h2 id="rt"></h2><p id="rsub" style="margin:4px 0 0"></p>
-<div class="stats" id="rstats"></div>
-<p id="newbest"></p><p class="note" id="sent" style="margin:0 0 10px"></p>
-<div><strong>けいけんち <span id="xpgain"></span></strong><div class="xpbar" style="margin-top:6px"><i id="rxpb"></i></div><p class="note" id="rxpnote" style="margin-top:4px"></p></div>
-<div id="unlock" hidden><canvas width="168" height="168" id="ucv"></canvas><div><strong id="utitle"></strong><p class="note" id="utext" style="margin:2px 0 0"></p></div></div>
-<div class="row"><button id="again" class="go">もう一回</button><button id="home">メニューへ</button></div></div></div>
+<div id="sset" class="sh" hidden><div><div class="hd"><h2 class="t">問題をえらぶ</h2><button data-x>とじる</button></div><h3>学年</h3><div class="row" id="gr"></div>
+<div id="mdbox"><h3>モード</h3><div class="row" id="md"></div><div id="ambox"><h3>わり算の あまり</h3><div class="row" id="am"><button data-v="0">あまりなし</button><button data-v="1">あまりあり</button></div></div></div>
+<p class="nt" id="unote"></p><div id="lvbox"><h3>コンピューターの強さ</h3><div class="row"><button id="lv0">じぶんに合わせる</button></div><div class="row" id="lvs" style="margin-top:8px"></div></div>
+<h3>答え方</h3><div class="row" id="mo"><button data-v="pad">数字をうつ</button><button data-v="ch">4つから えらぶ</button></div><button class="go" data-x style="width:100%;margin-top:16px;min-height:54px">きまり</button></div></div>
 
-<div class="ov" id="stop" hidden><div class="box sheet" style="max-width:380px"><h2>一時停止中</h2><div class="row"><button id="resume" class="go">つづける</button><button id="quit">やめる</button></div></div></div>
-
-<div class="ov" id="records" hidden><div class="box sheet"><h2>きろく</h2>
-<div class="stats" id="tot"></div>
-<h3>CPUのレベルごとの最速勝利（いま選んでいる種類と学年）</h3><div style="overflow-x:auto"><table id="bt"><thead><tr><th>レベル</th><th>最速勝利</th><th>勝った回数</th></tr></thead><tbody></tbody></table></div>
-<p class="note">最速勝利は、選んだ問題の種類・学年の組み合わせと、CPUのレベルごとに記録します。</p>
-<div class="row"><button id="recback">もどる</button></div></div></div>
-
-<style>
-.code{font:400 clamp(44px,12vw,72px)/1.1 "Dela Gothic One",sans-serif;letter-spacing:.12em;margin:10px 0 2px}
-#tunits h4{margin:10px 0 6px;font-size:15px}#tunits label{display:flex;gap:10px;align-items:center;background:var(--soft);border-radius:12px;padding:6px 12px;min-height:48px;cursor:pointer}#tunits input{width:22px;height:22px;flex:none;accent-color:var(--ink)}#tunits label span{flex:1;font-size:14px;line-height:1.35}#tunits em{font-style:normal;font:400 17px/1.2 "Dela Gothic One",sans-serif;white-space:nowrap}#tunits .g{font-weight:800;color:#5b5480;font-size:12px;display:block}
-#tnew{background:#fff5c9;border-radius:14px;padding:6px 16px 12px;margin-top:12px}
-.tl{display:grid;gap:6px}.tl div{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--soft);border-radius:12px;padding:6px 12px}.tl b{font:400 22px/1.2 "Dela Gothic One",sans-serif;letter-spacing:.08em}.tl span{flex:1;font-size:14px}
-.tbar{display:flex;gap:8px 14px;flex-wrap:wrap;align-items:center}
-.scroll{overflow-x:auto}#tres td,#tres th{white-space:nowrap}#tres tr.top td{background:#fff6cf}
-</style>
-<div class="ov" id="teacher" hidden><div class="box sheet">
-<div class="tbar"><h2 style="margin:0">先生用：授業モード</h2><button id="tback" style="margin-left:auto">もどる</button></div>
-<div class="tbar" style="margin-top:12px"><label>先生用コード <input id="tkey" type="password" autocomplete="off" spellcheck="false"></label><button id="tload" class="go">読みこむ</button></div>
-<p class="note" id="tstat" role="status">計算用の受け取り口（スプレッドシートの「設定」シートのB1）の先生用コードを入れて「読みこむ」を押してください。</p>
-<h3>授業コードを作る</h3>
-<p class="note" style="margin-top:0">学年をしぼって、この授業で出したい問題にチェックを入れ、「コードを作る」を押してください。児童はこの6けたのコードと出席番号を入れて参加します。CPUの強さは児童が選びます。</p>
-<div class="chips" id="tgrades"></div><div id="tunits" style="margin-top:10px"></div>
-<h4 style="margin:14px 0 6px">授業の形</h4><div class="mode" id="tform"><button data-m="cpu">CPUと対戦</button><button data-m="all">みんなでボス</button><button data-m="grp">グループでボス</button></div>
-<div class="tbar" id="topt" style="margin-top:8px" hidden><label id="tgnw">グループの数 <select id="tgn"></select></label><label>制限時間 <select id="ttl"><option value="180">3分</option><option value="300">5分</option><option value="480">8分</option><option value="600">10分</option></select></label><label>ボスのかたさ <select id="thard"><option value="0.6">やわらかい</option><option value="1" selected>ふつう</option><option value="1.5">かたい</option></select></label></div>
-<p class="note" id="tfnote"></p>
-<p class="note" id="tunote"></p>
-<button id="tmk" class="go" style="width:100%;margin-top:6px">コードを作る</button>
-<div id="tnew" hidden><div class="code" id="tcode"></div><p id="tdesc" style="margin:0"></p><button id="tnewraid" class="go" style="margin-top:8px" hidden>ボス戦の画面を開く</button></div>
-<h3>作ったコード</h3><div class="tl" id="tlist"></div><p class="note" id="tlnote"></p>
-<h3>結果を見る</h3>
-<div class="tbar"><label>授業コード <select id="tsel"></select></label><button id="treload">最新にする</button></div>
-<div class="stats" id="tsum"></div>
-<div class="scroll"><table id="tres"><thead><tr><th>番号</th><th>回数</th><th>勝ち</th><th>勝った最高レベル</th><th>正解</th><th>正答率</th><th>平均の答える時間</th><th>最高連続</th><th>正解数の順位</th></tr></thead><tbody></tbody></table></div>
-<div class="row"><button id="tcsv">CSVをコピー</button></div>
-</div></div>
-<style>
-#raidv .box{max-width:1180px}
-#rvtime{font:400 clamp(40px,9vw,80px)/1 "Dela Gothic One",sans-serif;margin:8px 0}
-.joined{display:flex;flex-wrap:wrap;gap:6px}.joined span{background:var(--soft);border-radius:10px;padding:6px 10px;font-weight:800}
-.gcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:10px}
-.gc{background:var(--soft);border-radius:16px;padding:10px 14px}.gc.down{background:#fff1b8}.gc h4{margin:0 0 6px;font:400 22px/1.2 "Dela Gothic One",sans-serif}
-.gbar{height:22px;border:3px solid var(--ink);border-radius:12px;background:#3a2f6b;overflow:hidden}.gbar i{display:block;height:100%;background:var(--pink);transition:width .6s}
-.gc ol{margin:8px 0 0;padding-left:1.4em;font-size:15px}.gc p{margin:4px 0 0;font-weight:800}
-.danger{background:#ffe0e4}.danger[data-arm]{background:#d8213a;color:#fff}
-</style>
-<div class="ov" id="raidv" hidden><div class="box sheet">
-<div class="tbar"><h2 id="rvt" style="margin:0"></h2><button id="rvback" style="margin-left:auto">もどる</button></div>
-<div class="tbar"><div class="code" id="rvcode"></div><p id="rvinfo" style="margin:0"></p></div>
-<p id="rvmsg" role="status" style="font-weight:800;margin:4px 0"></p>
-<div class="row"><button id="rvstart" class="go">スタート</button><button id="rvreset" class="danger">リセット</button></div>
-<div id="rvtime"></div>
-<div id="rvbody"></div>
-</div></div>
-<script>
-{
-const $=i=>document.getElementById(i);
-const R=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),pick=a=>a[Math.floor(Math.random()*a.length)];
-const store={get(k,d){try{const v=localStorage.getItem('af-'+k);return v===null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem('af-'+k,JSON.stringify(v))}catch{}}};
-const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
-
-/* ===== 答えの形 ===== */
-const gcd=(a,b)=>b?gcd(b,a%b):Math.abs(a);
-const I=v=>({t:'i',v});
-const D=v=>({t:'d',v:+v.toFixed(6)});
-const Fr=(n,d,raw)=>{if(n%d===0)return{t:'i',v:n/d,raw:raw?[n,d]:null};if(raw)return{t:'f',n,d,raw:1};const g=gcd(n,d);return{t:'f',n:n/g,d:d/g}};
-const Rm=(q,r)=>({t:'r',q,r});
-const f1=x=>(x/10).toFixed(1),f2=x=>(x/100).toFixed(2);
-const fmtD=v=>String(+v.toFixed(6));
-const txt=a=>a.t==='i'?String(a.v):a.t==='d'?fmtD(a.v):a.t==='f'?`${a.n}/${a.d}`:`${a.q}あまり${a.r}`;
-const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
-const html=s=>esc(s).replace(/(\d+)\/(\d+)/g,'<span class="fr"><i>$1</i><i>$2</i></span>').replace(/あまり/g,' あまり ');
-/* q: 問題文、a: 答え、w: よくある間違い（4択用） */
-const Q=(q,a,w=[],word=false)=>({q,a,w,word});
-
-/* ===== 単元 ===== */
-const U=[
-{id:'a1',g:1,n:'10までのたし算',ex:'4＋5',d:1,f(){const a=R(1,9),b=R(1,10-a);return Q(`${a}＋${b}`,I(a+b))}},
-{id:'a2',g:1,n:'10までのひき算',ex:'9−3',d:1,f(){const a=R(2,10),b=R(1,a-1);return Q(`${a}−${b}`,I(a-b))}},
-{id:'a3',g:1,n:'くり上がりのあるたし算',ex:'8＋5',d:1.2,f(){const a=R(2,9),b=R(11-a,9);return Q(`${a}＋${b}`,I(a+b),[a+b-10])}},
-{id:'a4',g:1,n:'くり下がりのあるひき算',ex:'13−6',d:1.2,f(){const b=R(2,9),a=10+R(1,b-1);return Q(`${a}−${b}`,I(a-b),[b-a%10])}},
-{id:'a5',g:1,n:'3つの数の計算',ex:'3＋4＋2',d:1.4,f(){const k=R(0,2);
- if(k===0){const a=R(1,8),b=R(1,9-a),c=R(1,9);return Q(`${a}＋${b}＋${c}`,I(a+b+c))}
- if(k===1){const a=R(2,9),b=R(1,9),c=R(1,a+b-1);return Q(`${a}＋${b}−${c}`,I(a+b-c))}
- const a=R(5,10),b=R(1,a-2),c=R(1,a-b-1);return Q(`${a}−${b}−${c}`,I(a-b-c))}},
-{id:'b1',g:2,n:'何十のたし算・ひき算',ex:'40＋30',d:1.1,f(){if(R(0,1)){const a=R(1,9),b=R(1,10-a);return Q(`${a*10}＋${b*10}`,I((a+b)*10))}const a=R(2,10),b=R(1,a-1);return Q(`${a*10}−${b*10}`,I((a-b)*10))}},
-{id:'b2',g:2,n:'2けた±1けた',ex:'46＋7',d:1.3,f(){const b=R(2,9);if(R(0,1)){const a=R(11,99-b);return Q(`${a}＋${b}`,I(a+b),[a+b-10,a+b+10])}const a=R(12,98);if(a-b<10)return this.f();return Q(`${a}−${b}`,I(a-b),[a-b+10,a-b-10])}},
-{id:'b3',g:2,n:'2けた±2けた',ex:'35＋24',d:1.6,f(){if(R(0,1)){const a=R(11,88),b=R(11,99-a);return Q(`${a}＋${b}`,I(a+b),[a+b-10,a+b+10])}const a=R(30,99),b=R(11,a-10);return Q(`${a}−${b}`,I(a-b),[a-b+10,a-b-10])}},
-{id:'b4',g:2,n:'九九',ex:'7×8',d:1,f(){const a=R(2,9),b=R(1,9);return Q(`${a}×${b}`,I(a*b),[a*(b+1),a*(b-1)].filter(x=>x>0))}},
-{id:'c1',g:3,n:'わり算（九九のぎゃく）',ex:'56÷8',d:1.2,f(){const b=R(2,9),q=R(1,9);return Q(`${b*q}÷${b}`,I(q))}},
-{id:'c2',g:3,n:'あまりのあるわり算',ex:'23÷4',d:1.6,k:'r',f(){const b=R(2,9),q=R(1,9),r=R(1,b-1);return Q(`${b*q+r}÷${b}`,Rm(q,r),[`${q+1}あまり${r}`,`${q}あまり${r+1}`,`${q-1>0?q-1:q+2}あまり${r}`])}},
-{id:'c3',g:3,n:'何十・何百のかけ算',ex:'30×4',d:1.2,f(){const b=R(2,9);if(R(0,1)){const a=R(2,9);return Q(`${a*10}×${b}`,I(a*10*b),[a*b,a*b*100])}const a=R(1,9);return Q(`${a*100}×${b}`,I(a*100*b),[a*b*10,a*b*1000])}},
-{id:'c4',g:3,n:'2けた×1けた',ex:'23×3',d:1.8,f(){let a,b;if(R(0,1)){a=R(11,39);b=R(2,5)}else{a=R(11,24);b=R(6,9)}const t=Math.floor(a/10),o=a%10;return Q(`${a}×${b}`,I(a*b),[t*10*b+o*b%10,t*b*10+o*b+10])}},
-{id:'c5',g:3,n:'小数のたし算・ひき算',ex:'0.3＋0.5',d:1.4,k:'.',f(){if(R(0,1)){const x=R(1,29),y=R(1,9);return Q(`${f1(x)}＋${f1(y)}`,D((x+y)/10))}const x=R(5,29),y=R(1,Math.min(9,x-1));return Q(`${f1(x)}−${f1(y)}`,D((x-y)/10))}},
-{id:'c6',g:3,n:'分数のたし算・ひき算（分母が同じ）',ex:'2/7＋3/7',d:1.4,k:'/',f(){const d=R(3,9);
- if(R(0,1)){const a=R(1,d-1),b=R(1,d-a);return Q(`${a}/${d}＋${b}/${d}`,Fr(a+b,d,1),[`${a+b}/${d+d}`])}
- if(R(0,2)===0){const b=R(1,d-1);return Q(`1−${b}/${d}`,Fr(d-b,d,1))}
- const a=R(2,d-1),b=R(1,a-1);return Q(`${a}/${d}−${b}/${d}`,Fr(a-b,d,1))}},
-{id:'d1',g:4,n:'何十でわるわり算',ex:'80÷20',d:1.4,f(){const b=R(2,9)*10,q=R(2,9);return Q(`${b*q}÷${b}`,I(q),[q*10])}},
-{id:'d2',g:4,n:'2けた÷1けた',ex:'84÷4',d:1.8,f(){const b=R(2,8),q=R(11,Math.floor(99/b));return Q(`${b*q}÷${b}`,I(q))}},
-{id:'d3',g:4,n:'小数のたし算・ひき算（100分の1の位）',ex:'1.2＋0.35',d:1.8,k:'.',f(){const A=R(1,30)*10,B=R(1,99);if(R(0,1)||A<=B)return Q(`${f1(A/10)}＋${f2(B)}`,D((A+B)/100));return Q(`${f1(A/10)}−${f2(B)}`,D((A-B)/100))}},
-{id:'d4',g:4,n:'小数×整数',ex:'0.3×4',d:1.6,k:'.',f(){const x=R(1,25),m=R(2,9);return Q(`${f1(x)}×${m}`,D(x*m/10),[fmtD(x*m/100),String(x*m)])}},
-{id:'d5',g:4,n:'小数÷整数',ex:'1.2÷3',d:1.8,k:'.',f(){const m=R(2,9),q=R(1,19);if(q%10===0)return this.f();return Q(`${f1(m*q)}÷${m}`,D(q/10),[fmtD(q/100),String(q)])}},
-{id:'d6',g:4,n:'計算の順じょ',ex:'3＋4×2',d:1.8,f(){const k=R(0,3);let a,b,c;
- if(k===0){a=R(1,20);b=R(2,9);c=R(2,9);return Q(`${a}＋${b}×${c}`,I(a+b*c),[(a+b)*c])}
- if(k===1){b=R(2,6);c=R(2,6);a=R(b*c+1,b*c+20);return Q(`${a}−${b}×${c}`,I(a-b*c),[(a-b)*c].filter(x=>x>0))}
- if(k===2){a=R(1,9);b=R(1,9);c=R(2,6);return Q(`(${a}＋${b})×${c}`,I((a+b)*c),[a+b*c])}
- a=R(2,9);b=R(2,9);c=R(1,a*b-1);return Q(`${a}×${b}−${c}`,I(a*b-c),[a*(b-c)].filter(x=>x>0))}},
-{id:'d7',g:4,n:'分数のたし算・ひき算（仮分数）',ex:'4/5＋3/5',d:1.6,k:'/',f(){const d=R(3,9);if(R(0,1)){const a=R(1,d+2),b=R(1,d+2);return Q(`${a}/${d}＋${b}/${d}`,Fr(a+b,d,1),[`${a+b}/${d+d}`])}const a=R(3,2*d),b=R(1,a-1);return Q(`${a}/${d}−${b}/${d}`,Fr(a-b,d,1))}},
-{id:'e1',g:5,n:'小数×小数',ex:'0.3×0.2',d:1.8,k:'.',f(){const x=R(1,25),y=R(1,9);return Q(`${f1(x)}×${f1(y)}`,D(x*y/100),[fmtD(x*y/10),fmtD(x*y/1000)])}},
-{id:'e2',g:5,n:'小数÷小数',ex:'1.2÷0.4',d:2,f(){const q=R(2,9),b=R(1,9);return Q(`${f1(q*b)}÷${f1(b)}`,I(q),[fmtD(q/10),q*10])}},
-{id:'e3',g:5,n:'分母がちがう分数のたし算・ひき算',ex:'1/2＋1/3',d:2.2,k:'/',f(){const ds=[2,3,4,5,6,8,10];let p=pick(ds),q=pick(ds);if(p===q)return this.f();const a=R(1,p-1),b=R(1,q-1);
- if(R(0,1))return Q(`${a}/${p}＋${b}/${q}`,Fr(a*q+b*p,p*q),[`${a+b}/${p+q}`]);
- if(a*q<b*p)return Q(`${b}/${q}−${a}/${p}`,Fr(b*p-a*q,p*q),[`${Math.abs(b-a)||1}/${Math.abs(q-p)}`]);
- if(a*q===b*p)return this.f();return Q(`${a}/${p}−${b}/${q}`,Fr(a*q-b*p,p*q),[`${Math.abs(a-b)||1}/${Math.abs(p-q)}`])}},
-{id:'e4',g:5,n:'最小公倍数',ex:'4と6',d:1.8,f(){const a=R(2,12),b=R(2,12);if(a===b||a%b===0||b%a===0)return this.f();const l=a*b/gcd(a,b);return Q(`${a}と${b}の最小公倍数`,I(l),[a*b===l?l*2:a*b,gcd(a,b)],true)}},
-{id:'e5',g:5,n:'最大公約数',ex:'12と18',d:1.8,f(){const g=R(2,9),m=R(1,6),n=R(1,6);if(m===n||gcd(m,n)!==1)return this.f();return Q(`${g*m}と${g*n}の最大公約数`,I(g),[g*m*n,g===2?4:g-1],true)}},
-{id:'e6',g:5,n:'割合',ex:'20の30%',d:1.8,f(){const b=pick([20,40,50,60,80,100,200,300,400,500]),p=pick([10,20,25,30,40,50,60,75,80]);if(b*p%100)return this.f();return Q(`${b}の${p}%は？`,I(b*p/100),[b*p/10,b-b*p/100].filter(x=>x>0),true)}},
-{id:'f1',g:6,n:'分数×整数・分数÷整数',ex:'2/5×3',d:1.8,k:'/',f(){const d=R(2,9),a=R(1,d-1),m=R(2,6);if(gcd(a,d)>1)return this.f();if(R(0,1))return Q(`${a}/${d}×${m}`,Fr(a*m,d),[`${a*m}/${d*m}`]);return Q(`${a}/${d}÷${m}`,Fr(a,d*m),[`${a*m}/${d}`])}},
-{id:'f2',g:6,n:'分数×分数',ex:'2/3×3/4',d:2,k:'/',f(){const b=R(2,9),a=R(1,b-1),d=R(2,9),c=R(1,d-1);if(gcd(a,b)>1||gcd(c,d)>1)return this.f();return Q(`${a}/${b}×${c}/${d}`,Fr(a*c,b*d),[`${a*d}/${b*c}`,`${a+c}/${b+d}`])}},
-{id:'f3',g:6,n:'分数÷分数',ex:'3/4÷1/2',d:2.2,k:'/',f(){const b=R(2,9),a=R(1,b-1),d=R(2,9),c=R(1,d-1);if(gcd(a,b)>1||gcd(c,d)>1)return this.f();return Q(`${a}/${b}÷${c}/${d}`,Fr(a*d,b*c),[`${a*c}/${b*d}`])}},
-{id:'f4',g:6,n:'比',ex:'2:3＝6:□',d:1.6,f(){const a=R(1,9),b=R(1,9),k=R(2,6);if(a===b||gcd(a,b)>1)return this.f();if(R(0,1))return Q(`${a}:${b}＝${a*k}:□`,I(b*k),[b+k,a*k],true);return Q(`${a}:${b}＝□:${b*k}`,I(a*k),[a+k,b*k],true)}},
-{id:'f5',g:6,n:'□にあてはまる数',ex:'□×4＝28',d:1.6,f(){const k=R(0,3),x=R(2,12),a=R(2,9);
- if(k===0)return Q(`□×${a}＝${x*a}`,I(x),[x*a*a],true);
- if(k===1){const y=R(11,60);return Q(`□＋${a+10}＝${y+a+10}`,I(y),[y+2*(a+10)],true)}
- if(k===2){const y=R(11,60);return Q(`□−${a+5}＝${y}`,I(y+a+5),[y-a-5],true)}
- return Q(`${x*a}÷□＝${a}`,I(x),[x*a*a],true)}},
-];
-const GN=['1年','2年','3年','4年','5年','6年'];
-/* 問題の種類：k=基礎計算、f=分数の計算、o=その他 */
-const CAT=[['k','基礎計算'],['f','分数の計算'],['o','その他']];
-const FRAC=['c6','d7','e3','f1','f2','f3'],OTHER=['e4','e5','e6','f4','f5'];
-U.forEach(u=>u.cat=FRAC.includes(u.id)?'f':OTHER.includes(u.id)?'o':'k');
-
-/* ===== ファイター ===== */
-const CH=[
-{n:'ミケマル',k:'ねこにんじゃ',c:'#ff9b3d',b:'#fff1dc',ear:'cat',acc:'band',ac:'#e53950',mouth:'cat',tail:'cat',fx:'#ff4f8b',mv:'ネコぎりスラッシュ',xp:0},
-{n:'カブトン',k:'カブトムシロボ',c:'#3e4fb8',b:'#9fb3ff',ear:'beetle',acc:'visor',ac:'#7cf2ff',mouth:'none',fx:'#3fe0ff',mv:'ツノドリル',xp:0},
-{n:'ペンタ',k:'ペンギンナイト',c:'#2a3566',b:'#ffffff',ear:'none',acc:'helmet',ac:'#cdd6ea',mouth:'beak',fx:'#8fe3ff',mv:'アイスランス',xp:150},
-{n:'ガブリン',k:'サメ',c:'#4aa3df',b:'#e6f6ff',ear:'fin',acc:'none',mouth:'teeth',tail:'fish',fx:'#2ee0d0',mv:'ガブガブウェーブ',xp:400},
-{n:'ピョンスター',k:'うちゅうウサギ',c:'#9a6bff',b:'#f3ecff',ear:'bunny',acc:'star',ac:'#ffd23f',mouth:'smile',fx:'#ffd23f',mv:'スターキック',xp:800},
-{n:'ゴリキング',k:'ゴリラのおうさま',c:'#6a5850',b:'#d6b49a',ear:'bear',acc:'crown',ac:'#ffd23f',mouth:'smile',fx:'#ff8a1f',mv:'キングパンチ',xp:1300},
-{n:'ドラッチ',k:'ちびドラゴン',c:'#3cb371',b:'#ffe9a8',ear:'horn2',acc:'wings',ac:'#2b8a52',mouth:'teeth',tail:'dragon',fx:'#ff6a2b',mv:'ファイアブレス',xp:2000},
-{n:'フワリ',k:'おばけ',c:'#f1edff',b:'#ffffff',ear:'none',acc:'none',mouth:'smile',ghost:1,fx:'#b98cff',mv:'ゴーストブースト',xp:2900},
-{n:'ライガ',k:'かみなりオオカミ',c:'#ffcc33',b:'#fff7d6',ear:'wolf',acc:'bolt',ac:'#3b6cff',mouth:'teeth',tail:'wolf',fx:'#4fd2ff',mv:'サンダーファング',xp:4000},
-{n:'ギアボ',k:'スーパーロボ',c:'#b9c2d6',b:'#e8ecf5',ear:'antenna',acc:'visor',ac:'#ff4f8b',mouth:'none',fx:'#ff4f8b',mv:'ロケットパンチ',xp:5500},
-{n:'ユニコ',k:'にじのユニコーン',c:'#ffd0ea',b:'#ffffff',ear:'unihorn',acc:'mane',mouth:'smile',fx:'rainbow',mv:'レインボービーム',xp:7500},
-{n:'フレア',k:'ほのおのとり',c:'#ff6a2b',b:'#ffd23f',ear:'crest',acc:'flame',mouth:'beak',fx:'#ffb21f',mv:'フェニックスバースト',xp:10000}];
-const INK='#1d1446';
-function drawF(g,ch,T,silhouette){
- const C=ch.c,B=ch.b;
- const st=(w=.06)=>{if(w){g.lineWidth=w;g.strokeStyle=INK;g.lineJoin='round';g.lineCap='round';g.stroke()}};
- const el=(x,y,a,b,c,w=.06,r=0)=>{g.beginPath();g.ellipse(x,y,a,b,r,0,7);if(c){g.fillStyle=c;g.fill()}st(w)};
- const po=(c,p,w=.06)=>{g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();if(c){g.fillStyle=c;g.fill()}st(w)};
- const cv=(c,w,pts)=>{g.beginPath();g.moveTo(...pts[0]);g.quadraticCurveTo(...pts[1],...pts[2]);g.lineCap='round';g.lineWidth=w+.12;g.strokeStyle=INK;g.stroke();g.lineWidth=w;g.strokeStyle=c;g.stroke()};
- const fl=Math.sin(T*6)*.05;
- g.save();
- /* うしろ */
- if(ch.acc==='flame'){for(let i=0;i<7;i++){const a=-Math.PI*.95+i*Math.PI*.15,r=1.15+Math.sin(T*8+i)*.1;po(i%2?'#ffd23f':'#ff8a1f',[[Math.cos(a-.2)*.6,Math.sin(a-.2)*.6+.1],[Math.cos(a)*r,Math.sin(a)*r+.1],[Math.cos(a+.2)*.6,Math.sin(a+.2)*.6+.1]],0)}}
- if(ch.acc==='wings'){for(const s of[-1,1]){g.save();g.translate(-.25,.15);g.scale(1,1+s*0);po(ch.ac,[[0,0],[-.85,-.65+fl],[-.7,-.2],[-.95,-.05+fl],[-.55,.15],[-.7,.35],[-.1,.3]]);g.restore();break}}
- if(ch.tail==='cat')cv(C,.16,[[-.42,.62],[-.95,.55],[-.85,-.05+fl]]);
- if(ch.tail==='fish')po(C,[[-.4,.55],[-1.0,.2+fl],[-.85,.6],[-1.0,.95-fl]]);
- if(ch.tail==='dragon'){cv(C,.2,[[-.4,.65],[-.9,.8],[-1.05,.35+fl]]);po(ch.ac,[[-1.12,.3+fl],[-1.0,.12+fl],[-.95,.38+fl]],.04)}
- if(ch.tail==='wolf')el(-.72,.45,.42,.17,C,.06,-.6+fl);
- /* あし */
- if(!ch.ghost){el(-.24,.9,.2,.12,C);el(.26,.9,.2,.12,C)}
- /* からだ */
- if(ch.ghost){g.beginPath();g.moveTo(-.55,.2);g.lineTo(-.55,.75);for(let i=0;i<4;i++){const x=-.55+i*.275;g.quadraticCurveTo(x+.07,.95+Math.sin(T*5+i)*.05,x+.14,.78);g.quadraticCurveTo(x+.2,.95-Math.sin(T*5+i)*.05,x+.275,.75)}g.lineTo(.55,.2);g.closePath();g.fillStyle=C;g.fill();st()}
- else el(0,.45,.5,.46,C);
- el(.08,.5,.3,.3,B,0);
- /* うで */
- el(-.48,.42,.15,.15,C);
- /* みみ・つの */
- const e=ch.ear;
- if(e==='cat'){po(C,[[-.55,-.5],[-.45,-1.08],[-.12,-.82]]);po(C,[[.14,-.84],[.46,-1.08],[.58,-.5]]);po('#ff9fb6',[[-.46,-.62],[-.42,-.93],[-.24,-.8]],0);po('#ff9fb6',[[.26,-.8],[.44,-.93],[.48,-.62]],0)}
- if(e==='bunny'){el(-.22,-1.18,.13,.42,C,.06,-.15);el(.22,-1.2,.13,.42,C,.06,.15);el(-.22,-1.16,.06,.3,'#ffc2e0',0,-.15);el(.22,-1.18,.06,.3,'#ffc2e0',0,.15)}
- if(e==='bear'){el(-.46,-.78,.17,.17,C);el(.46,-.78,.17,.17,C)}
- if(e==='wolf'){po(C,[[-.55,-.45],[-.5,-1.2],[-.15,-.85]]);po(C,[[.12,-.86],[.5,-1.2],[.58,-.45]])}
- if(e==='fin')po(C,[[-.25,-.82],[.05,-1.35],[.32,-.8]]);
- if(e==='horn2'){po('#fff3c4',[[-.38,-.8],[-.45,-1.15],[-.2,-.86]]);po('#fff3c4',[[.18,-.86],[.42,-1.15],[.36,-.8]])}
- if(e==='beetle'){g.beginPath();g.moveTo(-.05,-.8);g.quadraticCurveTo(.0,-1.35,.45,-1.45);g.quadraticCurveTo(.3,-1.2,.42,-1.05);g.quadraticCurveTo(.28,-1.1,.2,-.8);g.closePath();g.fillStyle='#2a3480';g.fill();st()}
- if(e==='unihorn'){po('#ffd23f',[[.02,-.84],[.32,-1.55],[.26,-.82]]);for(let i=1;i<4;i++){g.beginPath();g.moveTo(.06+i*.06,-.84-i*.17);g.lineTo(.24+i*.02,-.88-i*.17);g.lineWidth=.03;g.strokeStyle=INK;g.stroke()}}
- if(e==='antenna'){g.beginPath();g.moveTo(.1,-.88);g.lineTo(.2,-1.25);g.lineWidth=.06;g.strokeStyle=INK;g.stroke();el(.2,-1.3,.09,.09,ch.ac)}
- if(e==='crest')for(let i=0;i<3;i++)po(i===1?'#ffd23f':C,[[-.15+i*.15,-.86],[-.25+i*.2,-1.3+(i===1?-.1:0)+fl],[.0+i*.15,-.86]]);
- if(ch.acc==='mane'){const cs=['#ff5d8f','#ffb21f','#ffe14f','#4fd27a','#4fb2ff','#9a6bff'];cs.forEach((c,i)=>el(-.5+i*.02,-.5+i*.17,.2,.14,c,.04,-.4))}
- /* あたま */
- el(0,-.3,.66,.6,C);
- if(ch.acc==='helmet'){g.save();g.beginPath();g.ellipse(0,-.3,.63,.57,0,0,7);g.clip();g.fillStyle=ch.ac;g.fillRect(-.7,-.95,1.4,.38);g.fillRect(.02,-.6,.1,.3);g.restore();po('#e53950',[[-.1,-.88],[-.45,-1.25+fl],[.15,-.9]],.05)}
- if(ch.acc==='band'){g.save();g.beginPath();g.ellipse(0,-.3,.63,.57,0,0,7);g.clip();g.fillStyle=ch.ac;g.fillRect(-.7,-.66,1.4,.15);g.restore();po(ch.ac,[[-.6,-.6],[-.98,-.72+fl],[-.92,-.5+fl]],.05);po(ch.ac,[[-.6,-.56],[-.95,-.35-fl],[-.82,-.3-fl]],.05)}
- if(ch.ear==='fin'||ch.ear==='horn2'||ch.tail==='fish'){el(.18,-.05,.36,.2,B,0)}
- if(ch.ear==='bear')el(.2,-.12,.38,.3,B,0);
- if(ch.ear==='wolf')el(.32,-.1,.3,.2,B,0);
- /* め */
- const blink=(T%3.7)<.12;
- if(ch.acc==='visor'){g.beginPath();g.roundRect?g.roundRect(-.38,-.48,1.02,.32,.14):g.rect(-.38,-.48,1.02,.32);g.fillStyle='#1b1f4a';g.fill();st();g.fillStyle=ch.ac;g.fillRect(.0,-.38,.18,.1);g.fillRect(.34,-.38,.18,.1)}
- else for(const[x,r]of[[.06,1],[.4,.85]]){if(blink){g.beginPath();g.moveTo(x-.1*r,-.32);g.lineTo(x+.1*r,-.32);g.lineWidth=.05;g.strokeStyle=INK;g.stroke();continue}el(x,-.32,.13*r,.17*r,'#fff',.05);el(x+.04,-.3,.075*r,.105*r,INK,0);el(x+.01,-.36,.03*r,.04*r,'#fff',0)}
- if(ch.ear==='cat'||ch.ear==='bunny'||ch.ghost){el(-.12,-.1,.08,.05,'#ff9fb6',0);el(.55,-.12,.06,.04,'#ff9fb6',0)}
- /* くち */
- const m=ch.mouth;
- if(m==='cat'){g.beginPath();g.arc(.2,-.12,.07,.2,Math.PI-.2);g.arc(.34,-.12,.07,.2,Math.PI-.2);g.lineWidth=.04;g.strokeStyle=INK;g.stroke()}
- if(m==='smile'){g.beginPath();g.arc(.25,-.14,.1,.2,Math.PI-.2);g.lineWidth=.05;g.strokeStyle=INK;g.stroke()}
- if(m==='teeth'){po(INK,[[.08,-.12],[.5,-.12],[.4,0],[.16,0]],.03);for(let i=0;i<3;i++)po('#fff',[[.12+i*.12,-.12],[.22+i*.12,-.12],[.17+i*.12,-.05]],0)}
- if(m==='beak')po('#ffb21f',[[.45,-.24],[.82,-.15],[.45,-.06]]);
- /* まえの飾り */
- if(ch.acc==='crown')po(ch.ac,[[-.32,-.78],[-.36,-1.12],[-.18,-.95],[0,-1.18],[.18,-.95],[.36,-1.12],[.32,-.78]]);
- if(ch.acc==='star'){const s=[];for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?.07:.17;s.push([.16+Math.cos(a)*r,-.68+Math.sin(a)*r])}po(ch.ac,s,.04)}
- if(ch.acc==='bolt')po(ch.ac,[[.12,-.82],[.0,-.62],[.1,-.62],[.02,-.45],[.24,-.68],[.13,-.68],[.22,-.82]],.04);
- /* まえのうで */
- el(.55,.36,.15,.15,C);
- if(silhouette){g.globalCompositeOperation='source-atop';g.fillStyle='#2b2355';g.fillRect(-2,-2,4,4)}
- g.restore();
-}
-function thumb(cv,ch,locked){const g=cv.getContext('2d'),w=cv.width;g.clearRect(0,0,w,w);g.save();g.translate(w/2,w*.55);g.scale(w*.32,w*.32);drawF(g,ch,0,locked);g.restore()}
-
-/* ===== 設定・保存 ===== */
-const S=Object.assign({pm:'self',lc:'',lb:'',g:[2],cat:['k'],lv:3,mode:'pad',ch:0,snd:true},store.get('set',{}));
-let XP=store.get('xp',0);
-const unlocked=i=>XP>=CH[i].xp;
-const rankOf=x=>Math.floor(Math.sqrt(x/40))+1;
-const nextUnlock=()=>CH.find(c=>c.xp>XP);
-/* ===== 授業コード：5けた＋打ち間違いを見つける1けた。出す問題は受け取り口に保存 ===== */
-const luhn=s=>{let sum=0;for(let i=0;i<s.length;i++){let d=+s[s.length-1-i];if(i%2===0){d*=2;if(d>9)d-=9}sum+=d}return(10-sum%10)%10};
-const codeOk=c=>/^\d{6}$/.test(c)&&luhn(c.slice(0,5))===+c[5];
-const lessonOf=c=>store.get('lessons',{})[c]||null;
-const keepLesson=(c,l)=>{const m=store.get('lessons',{});m[c]={u:l.u,m:l.m||'cpu',gn:l.gn||1,tl:l.tl||300};store.set('lessons',m)};
-const isRaid=l=>!!l&&(l.m==='all'||l.m==='grp');
-const formName=l=>!l?'':l.m==='all'?`みんなでボス（${l.tl/60}分）`:l.m==='grp'?`グループでボス（${l.gn}グループ・${l.tl/60}分）`:'CPUと対戦';
-const active=()=>{if(S.pm==='class'){const l=lessonOf(S.lc);return l?U.filter(u=>l.u.includes(u.id)):[]}return U.filter(u=>S.g.includes(u.g)&&S.cat.includes(u.cat))};
-const selKey=()=>S.pm==='class'?'L'+S.lc:[...S.cat].sort().join('')+[...S.g].sort().join(''),bestKey=()=>selKey()+'-'+S.lv;
-const unitsName=ids=>{const us=U.filter(u=>ids.includes(u.id));return!us.length?'':us.length<=2?us.map(u=>`${GN[u.g-1]}「${u.n}」`).join('と'):`${GN[us[0].g-1]}「${us[0].n}」ほか${us.length-1}種類`};
-const selName=()=>S.pm==='class'?`授業コード${S.lc}（${unitsName(lessonOf(S.lc)?.u||[])}）`:CAT.filter(x=>S.cat.includes(x[0])).map(x=>x[1]).join('・')+'／'+[...S.g].sort().map(g=>GN[g-1]).join('・');
-let LST='';
-async function lookLesson(){const c=S.lc;if(!codeOk(c)){LST='';return drawMenu()}if(!EP){LST=lessonOf(c)?'':'noep';return drawMenu()}
- LST=lessonOf(c)?'':'wait';drawMenu();
- try{const r=await api({a:'aget',k:c});if(c!==S.lc)return;if(r.ok){keepLesson(c,r);LST=''}else LST=r.err==='locked'?'locked':'ng'}catch{if(c!==S.lc)return;LST=lessonOf(c)?'':'net'}drawMenu()}
-const mmss=s=>`${Math.floor(s/60)}分${String(Math.round(s%60)).padStart(2,'0')}秒`;
-const save=()=>store.set('set',S);
-
-function drawMenu(){
- for(const b of $('pm').children)b.setAttribute('aria-pressed',b.dataset.p===S.pm);
- $('selfbox').hidden=S.pm!=='self';$('classbox').hidden=S.pm!=='class';
-  if(S.pm==='class'){if($('lcode').value!==S.lc)$('lcode').value=S.lc;const lc=lessonOf(S.lc);
-  $('lmsg').textContent=!S.lc?'先生から聞いた6けたの授業コードを入れてください。':S.lc.length<6?'6けた入れてください。':!codeOk(S.lc)?'授業コードが正しくありません。もう一度確かめてください。':
-   LST==='wait'?'授業コードを確かめています…':LST==='ng'?'この授業コードは見つかりません。先生に確かめてください。':LST==='locked'?'いまは確かめられません。しばらくしてから入れ直してください。':LST==='net'?'いまはつながりません。通信を確かめてください。':LST==='noep'||!lc?'この授業コードは、この端末では使えません。':
-   !S.lb?`${formName(lc)}・${unitsName(lc.u)}の授業です。出席番号を選んでください。`:`${formName(lc)}・${unitsName(lc.u)}の授業に、${S.lb}番で参加します。`+(isRaid(lc)?'':EP?'結果は先生に送られます。':'')}
- const raidL=S.pm==='class'&&isRaid(lessonOf(S.lc));$('lvwrap').hidden=raidL;$('start').textContent=raidL?'ボス戦に参加する！':'バトル開始！';
- $('cats').innerHTML=CAT.map(([k,n])=>`<button data-c="${k}" aria-pressed="${S.cat.includes(k)}">${n}</button>`).join('');
- $('grades').innerHTML=GN.map((n,i)=>`<button data-g="${i+1}" aria-pressed="${S.g.includes(i+1)}">${n}</button>`).join('');
- const us=active();
- $('units').innerHTML=CAT.filter(([k])=>us.some(u=>u.cat===k)).map(([k,n])=>`<h4>${n}</h4><div class="units">${us.filter(u=>u.cat===k).map(u=>`<div><span><span class="g">${GN[u.g-1]}</span>${esc(u.n)}</span><em>${html(u.ex)}</em></div>`).join('')}</div>`).join('');
- const n=us.length;$('unote').textContent=S.pm==='class'?(n?`この${n}種類の問題がまざって出ます。`:''):!S.cat.length?'問題の種類を1つ以上選んでください。':!S.g.length?'学年を1つ以上選んでください。':n?`この${n}種類の問題がまざって出ます。`:`選んだ学年には「${CAT.filter(c=>S.cat.includes(c[0])).map(c=>c[1]).join('・')}」の問題がありません。分数の計算は3年から、その他は5年からです。`;
- $('start').disabled=!n||(S.pm==='class'&&!S.lb);
- $('lvs').innerHTML=Array.from({length:10},(_,i)=>`<button data-l="${i+1}" aria-pressed="${S.lv===i+1}">${i+1}</button>`).join('');
- $('lvnote').textContent=['','とてもゆっくり。はじめての人に','ゆっくり','すこしゆっくり','ふつうより少しやさしい','ふつう','すこし速い','速い','とても速い','かなり速くて、ほとんど間違えない','さいきょう。ほぼ間違えない'][S.lv];
- for(const b of $('mode').children)b.setAttribute('aria-pressed',b.dataset.m===S.mode);
- const bt=store.get('best',{})[bestKey()];$('best').textContent=`${S.pm==='class'?'この授業':'いまの種類・学年'}・レベル${S.lv}の最速勝利：${bt?mmss(bt):'まだありません'}`;
- if(!unlocked(S.ch))S.ch=0;
- $('roster').innerHTML=CH.map((c,i)=>`<button data-c="${i}" aria-pressed="${S.ch===i}" ${unlocked(i)?'':'aria-disabled="true"'}><canvas width="168" height="168"></canvas><b>${unlocked(i)?esc(c.n):'？？？'}</b><small>${unlocked(i)?esc(c.k):`あと${c.xp-XP}XP`}</small></button>`).join('');
- [...$('roster').querySelectorAll('canvas')].forEach((cv,i)=>thumb(cv,CH[i],!unlocked(i)));
- const r=rankOf(XP),nx=nextUnlock(),prev=[...CH].reverse().find(c=>c.xp<=XP).xp;
- $('rk').textContent=r;$('rkname').textContent=`ランク${r}　けいけんち ${XP}XP`;
- $('xpb').style.width=(nx?100*(XP-prev)/(nx.xp-prev):100)+'%';
- $('xpnote').textContent=nx?`つぎのファイター解放まで あと${nx.xp-XP}XP`:'すべてのファイターを解放しました！';
- $('snd').textContent=S.snd?'音：あり':'音：なし';save()}
-$('grades').onclick=e=>{const b=e.target.closest('button');if(!b)return;const g=+b.dataset.g;S.g=S.g.includes(g)?S.g.filter(x=>x!==g):[...S.g,g].sort();drawMenu();$('grades').querySelector(`[data-g="${g}"]`).focus()};
-$('pm').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.pm=b.dataset.p;drawMenu()};
-$('lban').innerHTML='<option value="">--</option>'+Array.from({length:45},(_,i)=>`<option>${i+1}</option>`).join('');$('lban').value=S.lb;
-$('lban').onchange=()=>{S.lb=$('lban').value;drawMenu()};
-$('lcode').oninput=()=>{const v=$('lcode').value.replace(/\D/g,'').slice(0,6);if(v!==$('lcode').value)$('lcode').value=v;S.lc=v;LST='';if(v.length===6)lookLesson();else drawMenu()};
-$('cats').onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=b.dataset.c;S.cat=S.cat.includes(c)?S.cat.filter(x=>x!==c):[...S.cat,c];drawMenu();$('cats').querySelector(`[data-c="${c}"]`).focus()};
-$('lvs').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.lv=+b.dataset.l;drawMenu();$('lvs').querySelector(`[data-l="${S.lv}"]`).focus()};
-$('mode').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.mode=b.dataset.m;drawMenu()};
-$('roster').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.c;if(!unlocked(i)){tone(200,.15);return}S.ch=i;drawMenu();$('roster').querySelector(`[data-c="${i}"]`).focus();tone(880,.08)};
-$('snd').onclick=()=>{S.snd=!S.snd;drawMenu();tone(660,.1)};
-function show(id){for(const i of['menu','result','stop','records','teacher','raidv'])$(i).hidden=i!==id}
-$('recs').onclick=()=>{const st=store.get('stats',{w:0,l:0,combo:0,top:0}),best=store.get('best',{}),wins=st.wl||{};
- $('tot').innerHTML='';for(const[l,v]of[['勝った回数',st.w+'回'],['負けた回数',st.l+'回'],['勝った最高レベル',st.top?'レベル'+st.top:'-'],['最高連続正解',st.combo+'問']]){const d=document.createElement('div'),b=document.createElement('b');b.textContent=v;d.append(l,b);$('tot').append(d)}
- const k=selKey();$('bt').tBodies[0].innerHTML=Array.from({length:10},(_,i)=>{const t=best[k+'-'+(i+1)];return`<tr><td>レベル${i+1}</td><td>${t?mmss(t):'-'}</td><td>${(wins[k+'-'+(i+1)]||0)}回</td></tr>`}).join('');show('records')};
-$('recback').onclick=()=>show('menu');
-
-/* ===== 受け取り口 ===== */
-const EP=typeof window.KB_ENDPOINT==='string'&&/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(window.KB_ENDPOINT.trim())?window.KB_ENDPOINT.trim():'';
-async function api(body){const r=await fetch(EP,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),redirect:'follow'});if(!r.ok)throw'net';return r.json()}
-let flushing=false;
-async function flush(show){if(!EP||flushing)return;const qu=store.get('q',[]);if(!qu.length)return;flushing=true;const k=qu[0].k,batch=qu.filter(x=>x.k===k).slice(0,30);let more=false;
- try{const r=await api({a:'asend',k,r:batch.map(x=>x.r)});if(!r.ok&&r.err!=='code')throw r.err;const sent=new Set(batch.map(x=>x.r.i));const left=store.get('q',[]).filter(x=>!sent.has(x.r.i));store.set('q',left);more=left.length>0;
-  if(show)$('sent').textContent=r.ok?'結果を先生に送りました。':'授業コードが正しくないため、結果は送られませんでした。'}
- catch{if(show)$('sent').textContent='いまは結果を送れませんでした。次にこのページを開いたとき、もう一度送ります。'}
- flushing=false;if(more)setTimeout(()=>flush(false),500)}
-if(EP)setTimeout(()=>flush(false),1500);
-
-/* ===== ボス戦（児童） ===== */
-const BOSS={n:'ナゾトキ大まおう',k:'ボス',c:'#7b3fe4',b:'#d9c6ff',ear:'horn2',acc:'crown',ac:'#ffd23f',mouth:'teeth',tail:'dragon',fx:'#ff4f8b',mv:''};
-function startRaid(){const l=lessonOf(S.lc);show('');document.activeElement?.blur();
- G={raid:true,L:l,ph:'lobby',now:0,t0:0,p:{ch:CH[S.ch],hp:HP,x:0,a:-1,hit:0,kb:0},c:{ch:BOSS,hp:100,x:0,a:-1,hit:0,kb:0},q:null,lock:0,combo:0,cc:0,ok:0,ng:0,times:[],maxc:0,last:'',cpu:{},fx:[],pend:{d:0,o:0,ng:0},rh:0,rm:1,left:l.tl,leftAt:0,downs:0,r:null};
- paused=false;$('pn').textContent=`${G.p.ch.n}（${S.lb}番）`;$('cn').textContent=BOSS.n;hpDraw();
- $('hud').hidden=false;$('panel').hidden=true;$('card').hidden=true;$('padwrap').hidden=S.mode!=='pad';$('choices').hidden=S.mode!=='ch';buildPad();buf='';drawAns();$('choices').innerHTML='';
- $('msg').innerHTML='<small>ボス戦に参加しています…</small>';rpoll()}
-async function rpoll(){if(!G||!G.raid||G.ph==='end')return;clearTimeout(G.pt);const d=G.pend;G.pend={d:0,o:0,ng:0};
- try{const r=await api({a:'rpoll',k:S.lc,b:+S.lb,d:d.d,o:d.o,ng:d.ng,f:S.ch});if(!G||!G.raid||G.ph==='end')return;
-  if(!r.ok){if(r.err==='code'){$('msg').innerHTML='<small>この授業コードのボス戦は見つかりません</small>';return}throw 0}
-  applyRaid(r)}
- catch{if(!G||!G.raid)return;G.pend.d+=d.d;G.pend.o+=d.o;G.pend.ng+=d.ng;if(G.ph==='lobby')$('msg').innerHTML='<small>つながりません。そのまま待ってください</small>'}
- if(G&&G.raid&&G.ph!=='end')G.pt=setTimeout(rpoll,G.ph==='lobby'?3000:2500)}
-function applyRaid(r){G.r=r;G.rh=r.hp;G.rm=Math.max(1,r.max);G.left=r.left;G.leftAt=G.now;
- if(r.st==='wait'){$('msg').innerHTML=`<small>${r.n}人が参加しています。<br>先生の合図を待っています…</small>`}
- if(r.st==='run'&&G.ph==='lobby'){$('cn').textContent=G.L.m==='grp'?`${BOSS.n}（${r.g}グループ）`:BOSS.n;$('panel').hidden=false;G.ph='count';G.cd=3.6}
- if(r.st==='end')return raidEnd(r);
- if(r.st==='run'&&r.hp<=0&&!G.beat){G.beat=1;SE.win();$('msg').innerHTML='ボスをたおした！<small>ほかのグループが終わるまで、れんしゅうしよう</small>';G.mt=4}
- hpDraw();gboxDraw()}
-function shownHp(){return Math.max(0,G.rh-G.pend.d)}
-function gboxDraw(){const r=G.r;if(!r||G.L.m!=='grp'||r.st!=='run'){$('gbox').hidden=true;return}$('gbox').hidden=false;
- $('gbox').innerHTML=r.gs.slice().sort((a,b)=>a.g-b.g).map(x=>{const hp=x.g===r.g?shownHp():x.hp,p=Math.round(100*hp/Math.max(1,x.max));return`<div class="gb${x.g===r.g?' me':''}"><span>${x.g}グループ</span><i><b style="width:${p}%"></b></i><span>${hp<=0?'たおした':p+'%'}</span></div>`}).join('')}
-function raidEnd(r){G.ph='end';clearTimeout(G.pt);$('hud').hidden=$('panel').hidden=$('card').hidden=$('gbox').hidden=true;$('msg').textContent='';
- const win=r.hp<=0;win?SE.win():SE.lose();
- const gain=G.ok*10+G.maxc*3+(win?60:15),before=XP,newly=CH.filter(c=>c.xp>before&&c.xp<=before+gain);XP+=gain;store.set('xp',XP);
- $('rt').textContent=win?'ボスをたおした！':'時間切れ…';$('rt').className=win?'win':'lose';
- $('rsub').textContent=`${formName(G.L)}　${G.L.m==='grp'?r.g+'グループ　':''}授業コード${S.lc}`;
- const sc=x=>x.hp<=0?(x.dn||0)-1e13:x.hp/Math.max(1,x.max),gs=r.gs.slice(),me=gs.find(x=>x.g===r.g),rank=1+gs.filter(x=>sc(x)<sc(me)).length;
- $('rstats').innerHTML='';for(const[l,v]of[['あなたのダメージ',r.myd],['正解',G.ok+'問'],['まちがい',G.ng+'回'],['ダウン',G.downs+'回'],...(G.L.m==='grp'?[['グループの順位',rank+'位／'+gs.length]]:[]),['ボスの体力',win?'0%':Math.round(100*r.hp/Math.max(1,r.max))+'%']]){const d=document.createElement('div'),b=document.createElement('b');b.textContent=v;d.append(l,b);$('rstats').append(d)}
- $('newbest').textContent=win?'みんなの力でボスをたおしました！':'あと少し！ つぎはたおそう！';$('sent').textContent='';
- $('xpgain').textContent=`+${gain}XP`;const nx=nextUnlock(),prev=[...CH].reverse().find(c=>c.xp<=XP).xp;
- $('rxpb').style.width=(nx?100*(XP-prev)/(nx.xp-prev):100)+'%';$('rxpnote').textContent=`ランク${rankOf(XP)}　合計${XP}XP　`+(nx?`つぎのファイターまで あと${nx.xp-XP}XP`:'すべてのファイターを解放しました！');
- $('unlock').hidden=!newly.length;if(newly.length){const c=newly[newly.length-1];thumb($('ucv'),c,false);$('utitle').textContent=`新しいファイター「${c.n}」が仲間になった！`;$('utext').textContent=`${c.k}・ひっさつわざ「${c.mv}」`}
- setTimeout(()=>{show('result');$('home').focus()},calm?200:1400)}
-
-/* ===== ボス戦（先生の大きな画面） ===== */
-let RV=null;
-function openRaid(code){RV={code};show('raidv');const l=lessonOf(code);$('rvcode').textContent=code;$('rvt').textContent=formName(l)||'ボス戦';$('rvinfo').textContent=unitsName(l?.u||[]);$('rvmsg').textContent='読みこんでいます…';$('rvbody').textContent='';$('rvtime').textContent='';rvPoll()}
-const rvKey=()=>$('tkey').value.trim()||store.get('tkey','');
-async function rvPoll(){if(!RV||$('raidv').hidden)return;clearTimeout(RV.t);const code=RV.code;
- if(!rvKey()){$('rvmsg').textContent='先生用の画面で、先生用コードを入れてください。';return}
- try{const r=await api({a:'rstate',t:rvKey(),k:code});if(!RV||RV.code!==code)return;if(r.ok)rvDraw(r);else $('rvmsg').textContent=r.err==='key'?'先生用コードが違います。':'ようすを読みこめませんでした。'}catch{$('rvmsg').textContent='受け取り口につながりません。'}
- if(RV&&!$('raidv').hidden)RV.t=setTimeout(rvPoll,2000)}
-function rvDraw(r){const mm=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;$('rvstart').hidden=r.st!=='wait';
- const nm=b=>{const p=r.pl.find(x=>x.b===b);return p&&CH[p.f]?CH[p.f].n:''};
- if(r.st==='wait'){$('rvmsg').textContent=r.pl.length?`${r.pl.length}人が参加しています。そろったら「スタート」を押してください。`:'児童が授業コードを入れて参加するのを待っています。';$('rvtime').textContent=mm(r.tl);
-  $('rvbody').innerHTML=`<div class="joined">${r.pl.sort((a,b)=>a.b-b.b).map(p=>`<span>${p.b}番</span>`).join('')}</div>`;return}
- $('rvmsg').textContent=r.st==='run'?'ボス戦の最中です。':'ボス戦が終わりました。結果はスプレッドシートの「ボス戦」シートに記録されました。';
- $('rvtime').textContent=r.st==='run'?mm(r.left):r.gs.every(g=>g.hp<=0)?'ぜんぶのボスをたおした！':'時間切れ';
- $('rvbody').innerHTML=`<div class="gcs">${r.gs.sort((a,b)=>a.g-b.g).map(g=>{const ms=r.pl.filter(p=>p.g===g.g).sort((a,b)=>b.d-a.d),p=Math.round(100*g.hp/Math.max(1,g.max));
-  return`<div class="gc${g.hp<=0?' down':''}"><h4>${r.m==='grp'?g.g+'グループ':'みんな'}（${g.n}人）</h4><div class="gbar"><i style="width:${p}%"></i></div><p>${g.hp<=0?'たおした！':`ボスの体力 のこり${p}%`}</p><ol>${ms.slice(0,r.m==='grp'?12:10).map(m=>`<li>${m.b}番 ${esc(nm(m.b))} ${m.d}</li>`).join('')}</ol></div>`}).join('')}</div>`}
-$('rvstart').onclick=async()=>{$('rvstart').disabled=true;try{const r=await api({a:'rstart',t:rvKey(),k:RV.code});if(r.ok)rvDraw(r);else $('rvmsg').textContent=r.err==='nobody'?'まだだれも参加していません。':r.err==='started'?'もう始まっています。やり直すときは「リセット」を押してください。':r.err==='key'?'先生用コードが違います。':'スタートできませんでした。'}catch{$('rvmsg').textContent='受け取り口につながりません。'}$('rvstart').disabled=false};
-$('rvreset').onclick=()=>{const b=$('rvreset');if(!b.dataset.arm){b.dataset.arm=1;b.textContent='もう一度押すとリセット（参加者も消えます）';setTimeout(()=>{delete b.dataset.arm;b.textContent='リセット'},4000);return}
- delete b.dataset.arm;b.textContent='リセット';api({a:'rreset',t:rvKey(),k:RV.code}).then(()=>rvPoll()).catch(()=>{$('rvmsg').textContent='受け取り口につながりません。'})};
-$('rvback').onclick=()=>{clearTimeout(RV&&RV.t);RV=null;drawTeacher();show('teacher')};
-
-/* ===== 先生用 ===== */
-const TS={g:[3],u:[],m:'cpu',gn:4,tl:300};let TR=[],TRR=[],TL=null;
-const tcodes=()=>store.get('codes',[]);
-const ddate=t=>{const d=new Date(t*1000);return`${d.getMonth()+1}月${d.getDate()}日 ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`};
-const lessonList=()=>TL?TL.map(l=>({code:l.k,u:l.u,m:l.m,gn:l.gn,tl:l.tl,d:l.t?ddate(l.t):''})).reverse():tcodes();
-function drawTeacher(){
- $('tgrades').innerHTML=GN.map((n,i)=>`<button data-g="${i+1}" aria-pressed="${TS.g.includes(i+1)}">${n}</button>`).join('');
- const us=U.filter(u=>TS.g.includes(u.g));
- $('tunits').innerHTML=CAT.filter(([k])=>us.some(u=>u.cat===k)).map(([k,n])=>`<h4>${n}</h4><div class="units">${us.filter(u=>u.cat===k).map(u=>`<label><input type="checkbox" data-u="${u.id}"${TS.u.includes(u.id)?' checked':''}><span><span class="g">${GN[u.g-1]}</span>${esc(u.n)}</span><em>${html(u.ex)}</em></label>`).join('')}</div>`).join('');
- const n=TS.u.length;$('tunote').textContent=!TS.g.length?'学年を選ぶと、問題の一覧が出ます。':n?`${n}種類の問題を選んでいます。`:'出したい問題にチェックを入れてください。';
- for(const b of $('tform').children)b.setAttribute('aria-pressed',b.dataset.m===TS.m);$('topt').hidden=TS.m==='cpu';$('tgnw').hidden=TS.m!=='grp';
- $('tfnote').textContent=TS.m==='cpu'?'一人ひとりがCPUと対戦します。':TS.m==='all'?'クラス全員で1体の大きなボスを倒します。先生がボス戦の画面で「スタート」を押すと、一斉に始まります。':'参加した児童を、これまでの正解のペースをもとに力がそろうようにグループに分け、グループごとにボスを倒します。';
- $('tmk').disabled=!n||!EP;if(!EP)$('tunote').textContent='受け取り口が設定されていないため、授業コードを作れません。';
- const list=lessonList();$('tlist').innerHTML=list.map(c=>`<div><b>${esc(c.code)}</b><span>${esc(formName(c))}・${esc(unitsName(c.u||[]))}　${esc(c.d)}</span>${isRaid(c)?`<button data-raid="${esc(c.code)}">ボス戦の画面</button>`:''}</div>`).join('');
- $('tlnote').textContent=list.length?(TL?'受け取り口に保存されている授業コードです（新しい順）。':'このブラウザで作ったコードです。先生用コードで読みこむと、ほかの端末で作ったコードも出ます。'):'まだ作っていません。';
- const cur=$('tsel').value,ks=[...new Set([...list.map(c=>c.code),...TR.map(r=>r.k)])];
- $('tsel').innerHTML=ks.map(k=>{const l=list.find(c=>c.code===k);return`<option value="${k}"${k===cur?' selected':''}>${k}${l?'（'+esc(unitsName(l.u||[]))+'）':''}</option>`}).join('')||'<option value="">--</option>';
- tres()}
-$('tgn').innerHTML=[2,3,4,5,6,7,8].map(n=>`<option value="${n}"${n===4?' selected':''}>${n}グループ</option>`).join('');$('ttl').value='300';
-$('tform').onclick=e=>{const b=e.target.closest('button');if(!b)return;TS.m=b.dataset.m;drawTeacher()};
-$('tgn').onchange=()=>TS.gn=+$('tgn').value;$('ttl').onchange=()=>TS.tl=+$('ttl').value;
-$('tlist').onclick=e=>{const b=e.target.closest('[data-raid]');if(b)openRaid(b.dataset.raid)};$('tnewraid').onclick=()=>openRaid($('tnewraid').dataset.raid);
-$('tgrades').onclick=e=>{const b=e.target.closest('button');if(!b)return;const g=+b.dataset.g;if(TS.g.includes(g)){TS.g=TS.g.filter(x=>x!==g);TS.u=TS.u.filter(id=>U.find(u=>u.id===id).g!==g)}else TS.g=[...TS.g,g].sort();drawTeacher()};
-$('tunits').onchange=e=>{const id=e.target.dataset.u;if(!id)return;TS.u=e.target.checked?[...TS.u,id]:TS.u.filter(x=>x!==id);const n=TS.u.length;$('tunote').textContent=n?`${n}種類の問題を選んでいます。`:'出したい問題にチェックを入れてください。';$('tmk').disabled=!n||!EP};
-$('tmk').onclick=async()=>{const key=$('tkey').value.trim();if(!key){$('tunote').textContent='先に、上の欄に先生用コードを入れてください。';$('tkey').focus();return}
- $('tmk').disabled=true;$('tunote').textContent='授業コードを作っています…';const u=U.filter(x=>TS.u.includes(x.id)).map(x=>x.id);
- const ad=U.filter(x=>u.includes(x.id)).reduce((a,x)=>a+x.d,0)/u.length,hp=Math.round(12/ad*11*.8*(+$('thard').value||1)),info={u,m:TS.m,gn:TS.m==='grp'?TS.gn:1,tl:TS.tl};
- try{const r=await api({a:'amk',t:key,u,n:U.filter(x=>u.includes(x.id)).map(x=>GN[x.g-1]+x.n).join('、'),m:TS.m,gn:info.gn,tl:TS.tl,hp});
-  if(!r.ok){$('tunote').textContent=r.err==='key'?'先生用コードが違います。':r.err==='locked'?'まちがいが続いたため、しばらく使えません。10分ほど待ってください。':r.err==='bad'?'授業コードを作れませんでした。受け取り口のプログラム（Code.gs）が古いようです。GitHubの最新の gas/Code.gs を貼り直し、新しいバージョンでデプロイしてください。':r.err==='server'?'授業コードを作れませんでした。受け取り口でエラーが起きました。Apps Scriptで setup を実行したか、スプレッドシートに「設定」シートがあるかを確かめてください。':'授業コードを作れませんでした。（理由：'+esc(String(r.err))+'）';$('tmk').disabled=false;return}
-  store.set('tkey',key);keepLesson(r.code,info);const d=new Date();store.set('codes',[{code:r.code,...info,d:ddate(d.getTime()/1000)},...tcodes()].slice(0,30));if(TL)TL.push({k:r.code,...info,t:Math.round(d.getTime()/1000)});
-  $('tcode').textContent=r.code;$('tdesc').textContent=`${formName(info)}・${unitsName(u)}　児童に伝えてください。`;$('tnew').hidden=false;$('tnewraid').hidden=!isRaid(info);$('tnewraid').dataset.raid=r.code;drawTeacher();$('tsel').value=r.code;tres();$('tnew').scrollIntoView({block:'nearest'})}
- catch{$('tunote').textContent='受け取り口につながりませんでした。';$('tmk').disabled=false}};
-async function tload(){if(!EP){$('tstat').textContent='受け取り口が設定されていないため、結果は見られません。';return}const key=$('tkey').value.trim();if(!key){$('tstat').textContent='先生用コードを入れてください。';return}
- $('tstat').textContent='読みこんでいます…';try{const r=await api({a:'alist',t:key});if(!r.ok){$('tstat').textContent=r.err==='key'?'先生用コードが違います。':r.err==='locked'?'まちがいが続いたため、しばらく開けません。10分ほど待ってください。':'読みこめませんでした。受け取り口のCode.gsが新しいものになっているか確かめてください。';return}
-  store.set('tkey',key);TR=r.r;TRR=r.rr||[];TL=r.l||[];for(const l of TL)keepLesson(l.k,l);const d=new Date();$('tstat').textContent=`${d.getHours()}時${String(d.getMinutes()).padStart(2,'0')}分に読みこみました。`;drawTeacher()}
- catch{$('tstat').textContent='受け取り口につながりませんでした。'}}
-$('tload').onclick=$('treload').onclick=tload;$('tkey').onkeydown=e=>{if(e.key==='Enter')tload()};$('tsel').onchange=tres;
-function tstats(){const k=$('tsel').value,rows=TR.filter(r=>r.k===k),by=new Map();for(const r of rows){if(!by.has(r.b))by.set(r.b,[]);by.get(r.b).push(r)}
- return[...by].sort((a,b)=>a[0]-b[0]).map(([b,a])=>{const o=a.reduce((s,r)=>s+r.o,0),ng=a.reduce((s,r)=>s+r.ng,0),wl=a.filter(r=>r.w).map(r=>r.lv);return{b,n:a.length,w:wl.length,top:wl.length?Math.max(...wl):0,o,ng,rate:o+ng?Math.round(100*o/(o+ng)):0,av:a.length?a.reduce((s,r)=>s+r.av,0)/a.length:0,m:Math.max(...a.map(r=>r.m))}})}
-const TH_CPU=['番号','回数','勝ち','勝った最高レベル','正解','正答率','平均の答える時間','最高連続','正解数の順位'],TH_RAID=['番号','グループ','ダメージ','正解','まちがい','結果','ダメージの順位'];
-function tres(){const k=$('tsel').value,lz=lessonList().find(c=>c.code===k);
- if(isRaid(lz)){const rows=TRR.filter(x=>x.k===k).sort((a,b)=>a.b-b.b),tb=$('tres').tBodies[0];$('tres').tHead.rows[0].innerHTML=TH_RAID.map(h=>`<th>${h}</th>`).join('');tb.textContent='';
-  const rank=new Map();[...rows].sort((a,b)=>b.d-a.d).forEach((x,i,arr)=>rank.set(x,i&&arr[i-1].d===x.d?rank.get(arr[i-1]):i+1));
-  for(const x of rows){const tr=document.createElement('tr');if(rank.get(x)<=3)tr.className='top';for(const v of[x.b+'番',x.g+'グループ',x.d,x.o+'問',x.ng+'回',x.w?'たおした':'時間切れ',rank.get(x)+'位']){const td=document.createElement('td');td.textContent=v;tr.append(td)}tb.append(tr)}
-  $('tres').hidden=!rows.length;$('tcsv').disabled=true;$('tsum').innerHTML='';if(!rows.length&&TL)$('tstat').textContent+=' このボス戦の結果はまだありません（ボス戦が終わると記録されます）。';return}
- $('tres').tHead.rows[0].innerHTML=TH_CPU.map(h=>`<th>${h}</th>`).join('');
- const st=tstats(),tb=$('tres').tBodies[0];tb.textContent='';
- const rank=new Map();[...st].sort((a,b)=>b.o-a.o).forEach((x,i,arr)=>rank.set(x.b,i&&arr[i-1].o===x.o?rank.get(arr[i-1].b):i+1));
- for(const x of st){const tr=document.createElement('tr');if(rank.get(x.b)<=3)tr.className='top';for(const v of[x.b+'番',x.n+'回',x.w+'回',x.top?'レベル'+x.top:'-',x.o+'問',x.rate+'%',x.av.toFixed(1)+'秒',x.m+'問',rank.get(x.b)+'位']){const td=document.createElement('td');td.textContent=v;tr.append(td)}tb.append(tr)}
- $('tres').hidden=!st.length;$('tcsv').disabled=!st.length;
- $('tsum').innerHTML='';if(st.length){for(const[l,v]of[['参加した児童',st.length+'人'],['遊んだ回数',st.reduce((s,x)=>s+x.n,0)+'回'],['正答率',Math.round(100*st.reduce((s,x)=>s+x.o,0)/Math.max(1,st.reduce((s,x)=>s+x.o+x.ng,0)))+'%']]){const d=document.createElement('div'),b=document.createElement('b');b.textContent=v;d.append(l,b);$('tsum').append(d)}}
- else if(TR.length)$('tstat').textContent+=' この授業コードの記録はまだありません。'}
-$('tcsv').onclick=async()=>{const st=tstats(),csv=[['授業コード','番号','回数','勝ち','勝った最高レベル','正解','正答率','平均の答える時間（秒）','最高連続'],...st.map(x=>[$('tsel').value,x.b,x.n,x.w,x.top||'',x.o,x.rate+'%',x.av.toFixed(1),x.m])].map(l=>l.join(',')).join('\r\n');
- try{await navigator.clipboard.writeText(csv);$('tcsv').textContent='コピーしました'}catch{$('tcsv').textContent='コピーできませんでした'}setTimeout(()=>$('tcsv').textContent='CSVをコピー',2500)};
-$('tback').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);drawMenu();show('menu')};
-const route=()=>{if(location.hash==='#sensei'&&!G){$('tkey').value=store.get('tkey','');drawTeacher();show('teacher')}};addEventListener('hashchange',route);
-
-/* ===== 音 ===== */
-let ac;function tone(f,d=.12,type='square',to=f,v=.06,at=0){if(!S.snd)return;try{ac=ac||new(window.AudioContext||webkitAudioContext)();if(ac.state==='suspended')ac.resume();const t=ac.currentTime+at,o=ac.createOscillator(),gn=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+d);gn.gain.setValueAtTime(v,t);gn.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(gn).connect(ac.destination);o.start(t);o.stop(t+d)}catch{}}
-const SE={hit(){tone(900,.12,'sawtooth',200);tone(120,.3,'triangle',50,.2,.06)},big(){tone(500,.4,'sawtooth',1500,.08);tone(90,.5,'triangle',40,.25,.15)},ng(){tone(220,.22,'square',140)},ouch(){tone(300,.3,'square',80,.07)},count(){tone(660,.1,'triangle')},go(){tone(990,.3,'triangle',1320,.1)},win(){[523,659,784,1047,784,1047].forEach((f,i)=>tone(f,.18,'triangle',f,.12,i*.14))},lose(){[392,330,262].forEach((f,i)=>tone(f,.3,'triangle',f,.1,i*.22))},key(){tone(700,.03,'square',700,.02)}};
-
-/* ===== 入力 ===== */
-let buf='',G=null,paused=false;
-function needKeys(){const a=active();return{r:a.some(u=>u.k==='r'),f:a.some(u=>u.k==='/'),d:a.some(u=>u.k==='.')}}
-function buildPad(){const k=needKeys();
- const keys=['7','8','9','⌫','4','5','6',k.f?'/':'','1','2','3',k.r?'あまり':'','0',k.d?'.':'','OK'];
- $('pad').innerHTML=keys.map(x=>x==='OK'?'<button class="go" data-k="ok">こたえる</button>':x===''?'<span></span>':`<button data-k="${x}" class="${x.length>1?'sm':''}" aria-label="${x==='⌫'?'1文字けす':x==='/'?'分数':x}">${x==='/'?'分数 /':x}</button>`).join('')}
-function drawAns(){const a=$('ans');if(!buf){a.innerHTML='<small>答えを入力</small>';return}a.innerHTML=html(buf)}
-function key(k){if(!G||paused||G.ph!=='q'||G.lock>G.now)return;
- if(k==='ok')return submit(buf);
- if(k==='⌫'){buf=buf.endsWith('あまり')?buf.slice(0,-3):buf.slice(0,-1);return drawAns()}
- if(buf.length>12)return;
- if(k==='/'&&(buf.includes('/')||!/\d$/.test(buf)||buf.includes('あまり')||buf.includes('.')))return;
- if(k==='あまり'&&(buf.includes('あまり')||!/\d$/.test(buf)||buf.includes('/')||buf.includes('.')))return;
- if(k==='.'&&(/\.\d*$/.test(buf)||buf.includes('/')||buf.includes('あまり')))return;
- if(k==='.'&&!/\d$/.test(buf))buf+='0';
- buf+=k;SE.key();drawAns()}
-$('pad').addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();key(b.dataset.k)});
-$('choices').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;choose(b)});
-addEventListener('keydown',e=>{if(!G||G.ph==='end')return;if(e.key==='Escape'){e.preventDefault();return pause(!paused)}if(paused||e.ctrlKey||e.metaKey||e.altKey)return;
- if(S.mode==='ch'){const n='1234'.indexOf(e.key);if(n>=0){e.preventDefault();const b=$('choices').children[n];if(b&&!b.disabled)choose(b)}return}
- if(/^[0-9]$/.test(e.key)){e.preventDefault();key(e.key)}
- else if(e.key==='.'){e.preventDefault();key('.')}
- else if(e.key==='/'){e.preventDefault();if(needKeys().f)key('/')}
- else if(e.key==='r'||e.key==='a'){if(needKeys().r){e.preventDefault();key('あまり')}}
- else if(e.key==='Backspace'){e.preventDefault();key('⌫')}
- else if(e.key==='Enter'){e.preventDefault();if(!e.repeat)key('ok')}});
-
-/* 入力した答えを調べる：ok / ng / {hint} */
-function judge(a,s){
- let m;const num=/^(\d+\.?\d*|\.\d+)$/.test(s)?+s:null;
- if(a.t==='r'){m=s.match(/^(\d+)あまり(\d+)$/);return m&&+m[1]===a.q&&+m[2]===a.r?'ok':'ng'}
- m=s.match(/^(\d+)\/(\d+)$/);
- if(m){const n=+m[1],d=+m[2];if(!d)return'ng';const v=a.t==='f'?[a.n,a.d]:a.t==='i'?[a.v,1]:null;if(!v)return Math.abs(n/d-a.v)<1e-9?{hint:'小数で答えよう'}:'ng';
-  if(n*v[1]!==v[0]*d)return'ng';if(a.raw||(gcd(n,d)===1&&d!==1))return'ok';return{hint:d===1||n%d===0?'整数で答えよう':'約分しよう'}}
- if(num===null)return'ng';
- if(a.t==='f')return Math.abs(num-a.n/a.d)<1e-9?{hint:'分数で答えよう'}:'ng';
- return Math.abs(num-a.v)<1e-9?'ok':'ng'}
-
-/* 4択のまちがい選択肢 */
-function choicesFor(q){const a=q.a,right=txt(a),set=new Set([right]),out=[];
- const add=x=>{const s=String(x);if(!set.has(s)&&s!==''&&!/^-|NaN|Infinity|^0\/|\/0$|\/1$/.test(s)&&judge(a,s)==='ng'){set.add(s);out.push(s)}};
- q.w.forEach(add);
- let tries=0;while(out.length<3&&tries++<60){
-  if(a.t==='i'){const v=a.v,st=v>=100?pick([1,10,10,100]):v>=20?pick([1,1,2,10]):pick([1,1,2]);add(v+(R(0,1)?st:-st)*R(1,2))}
-  else if(a.t==='d'){const p=(fmtD(a.v).split('.')[1]||'').length||1,st=10**-p;add(fmtD(+(a.v+(R(0,1)?1:-1)*st*R(1,3)).toFixed(p)));if(tries>20)add(fmtD(a.v*10))}
-  else if(a.t==='f'){const{n,d}=a;add(pick([`${n+1}/${d}`,`${n>1?n-1:n+2}/${d}`,`${n}/${d+1}`,`${d}/${n}`,`${n+d}/${d}`,`${n}/${d*2}`]))}
-  else add(`${a.q+R(-1,1)}あまり${Math.max(0,a.r+R(-1,1))}`)}
- const all=[right,...out.slice(0,3)];for(let i=all.length-1;i>0;i--){const j=R(0,i);[all[i],all[j]]=[all[j],all[i]]}return all}
-
-/* ===== バトル ===== */
-const HP=100;
-function start(){const pool=active();if(!pool.length)return;if(S.pm==='class'&&isRaid(lessonOf(S.lc)))return startRaid();show('');document.activeElement?.blur();
- const others=CH.map((c,i)=>i).filter(i=>i!==S.ch),strong=others.filter(i=>CH[i].xp>=(S.lv>=7?2000:0));
- const ci=pick(S.lv>=7&&strong.length?strong:others);
- G={ph:'count',now:0,t0:0,p:{ch:CH[S.ch],hp:HP,x:0,a:-1,hit:0,kb:0},c:{ch:CH[ci],hp:HP,x:0,a:-1,hit:0,kb:0},q:null,lock:0,combo:0,cc:0,ok:0,ng:0,times:[],maxc:0,last:'',cpu:{},fx:[],bn:null,xp:0,anim:0};
- paused=false;$('pn').textContent=`${G.p.ch.n}（あなた）`;$('cn').textContent=`${G.c.ch.n}（CPU レベル${S.lv}）`;hpDraw();
- $('hud').hidden=$('panel').hidden=false;$('card').hidden=true;$('padwrap').hidden=S.mode!=='pad';$('choices').hidden=S.mode!=='ch';buildPad();buf='';drawAns();$('choices').innerHTML='';G.cd=3.6}
-$('start').onclick=start;$('again').onclick=()=>{if(G&&G.raid){G=null;drawMenu();show('menu')}else start()};
-function hpDraw(){if(G.raid)G.c.hp=G.r&&G.r.st!=='wait'?100*shownHp()/G.rm:100;$('php').style.width=Math.max(0,G.p.hp)+'%';$('chp').style.width=Math.max(0,G.c.hp)+'%';$('php').style.background=G.p.hp<=30?'#ff4f6b':'';$('chp').style.background=G.c.hp<=30?'#ff4f6b':''}
-function nextQ(){const unit=pick(active());let q=unit.f();if(q.q===G.last)q=unit.f();q.d=unit.d;G.last=q.q;G.q=q;
- const c=$('card');c.className=q.word?'word':'';c.innerHTML=html(q.q)+(q.word?'':'<span style="opacity:.55">＝</span>');c.hidden=false;
- buf='';drawAns();$('ans').classList.remove('lock');
- if(S.mode==='ch'){$('choices').innerHTML=choicesFor(q).map(s=>`<button data-v="${esc(s)}">${html(s)}</button>`).join('')}
- G.ph='q';G.qt=G.now;$('msg').textContent='';if(!G.raid)planCpu(1)}
-function planCpu(f){const base=Math.max(1.6,8.6-.72*(S.lv-1)),t=Math.max(1.1,base*(G.q.d||1)*(.75+Math.random()*.5)*f);G.cpu={at:G.now+t,ok:Math.random()<(.6+.042*(S.lv-1)),think:1}}
-function submit(s){if(!s)return;const r=judge(G.q.a,s);
- if(r==='ok')return playerHit();
- if(r!=='ng'){$('msg').innerHTML=`<small>${esc(r.hint)}</small>`;G.mt=1.4;return}
- wrong()}
-function choose(b){if(G.ph!=='q'||G.lock>G.now||paused)return;const s=b.dataset.v;if(judge(G.q.a,s)==='ok'){b.classList.add('ok');playerHit()}else{b.classList.add('ng');b.disabled=true;wrong()}}
-function wrong(){G.ng++;G.combo=0;G.lock=G.now+1;SE.ng();if(G.raid){G.pend.ng++;attack(G.c,G.p,25,false,'');G.atk.keepQ=true;G.animLen=.8}const c=$('card');c.classList.remove('shake');void c.offsetWidth;c.classList.add('shake');$('ans').classList.add('lock');$('msg').innerHTML='<small>ちがうよ！ 1びょう まってね</small>';G.mt=1;buf='';drawAns()}
-function playerHit(){const t=G.now-G.qt;G.times.push(t);G.ok++;G.combo++;G.maxc=Math.max(G.maxc,G.combo);G.cc=0;
- const sp=G.combo>=3&&G.combo%3===0,fast=t<3;let dmg=14+Math.min(G.combo,5)*2+(fast?4:0);if(sp)dmg+=8;
- if(G.raid){dmg=10+Math.min(G.combo,5)+(sp?5:0);G.pend.d+=dmg;G.pend.o++;gboxDraw()}
- attack(G.p,G.c,dmg,sp,fast?'はやい！':'');}
-function cpuHit(){G.cc++;G.combo=0;const sp=G.cc>=3&&G.cc%3===0;let dmg=14+Math.min(G.cc,5)*2;if(sp)dmg+=8;attack(G.c,G.p,dmg,sp,'',txt(G.q.a))}
-function attack(A,B,dmg,sp,tag,answer){G.ph='anim';G.anim=0;G.atk={A,B,dmg,sp,done:false,answer};A.a=0;
- $('msg').innerHTML=sp?`${esc(A.ch.mv)}！`:tag?`<small>${tag}</small>`:'';G.mt=sp?1.2:.8;
- if(answer){$('card').innerHTML=html(G.q.q)+(G.q.word?'　':'<span style="opacity:.55">＝</span>')+`<span style="color:#e5285e">${html(answer)}</span>`}
- G.animLen=answer?1.7:1}
-function land(){const{A,B,dmg,sp}=G.atk;if(!(G.raid&&B===G.c))B.hp=Math.max(0,B.hp-dmg);B.hit=1;B.kb=1;
- if(G.raid&&B===G.p&&B.hp<=0){G.downs++;G.lock=G.now+5;G.revive=G.now+5;$('msg').innerHTML='ダウン！<small>5びょうで ふっかつ</small>';G.mt=5}
- hpDraw();sp?SE.big():SE.hit();if(B===G.p)SE.ouch();
- const pos=fpos(B===G.p?0:1);burst(pos.x,pos.y-pos.s*.3,sp?60:28,sp?A.ch.fx:'#ffd23f',sp);G.fx.push({k:'num',x:pos.x,y:pos.y-pos.s*1.1,t:0,v:'-'+dmg});if(sp)G.flash=.35;G.shake=sp?.35:.18}
-function finish(win){G.ph='end';const time=G.now-G.t0;$('hud').hidden=$('panel').hidden=$('card').hidden=true;$('msg').textContent='';
- win?SE.win():SE.lose();
- const gain=G.ok*10+G.maxc*3+(win?30+S.lv*12:10),before=XP,newly=CH.filter(c=>c.xp>before&&c.xp<=before+gain);XP+=gain;store.set('xp',XP);
- const st=store.get('stats',{w:0,l:0,combo:0,top:0,wl:{}});st.wl=st.wl||{};const k=bestKey();
- if(win){st.w++;st.top=Math.max(st.top,S.lv);st.wl[k]=(st.wl[k]||0)+1}else st.l++;st.combo=Math.max(st.combo,G.maxc);store.set('stats',st);
- const best=store.get('best',{});let nb=false;if(win&&(!best[k]||time<best[k])){nb=true;best[k]=Math.round(time);store.set('best',best)}
- $('rt').textContent=win?'かち！':'まけ…';$('rt').className=win?'win':'lose';
- $('rsub').textContent=`${G.p.ch.n} vs ${G.c.ch.n}（CPU レベル${S.lv}）　${selName()}`;
- const avg=G.times.length?(G.times.reduce((a,b)=>a+b,0)/G.times.length):0;
- $('rstats').innerHTML='';for(const[l,v]of[['タイム',mmss(time)],['正解',G.ok+'問'],['まちがい',G.ng+'回'],['最高連続',G.maxc+'問'],['平均の答える時間',avg?avg.toFixed(1)+'秒':'-']]){const d=document.createElement('div'),b=document.createElement('b');b.textContent=v;d.append(l,b);$('rstats').append(d)}
- const bt=best[k];$('newbest').textContent=win?(nb?`最速勝利の新記録！（レベル${S.lv}：${mmss(bt)}）`:`このレベルの最速勝利：${mmss(bt)}`):bt?`このレベルの最速勝利：${mmss(bt)}　つぎはかてるよ！`:'あきらめずにもう一回！';
- $('xpgain').textContent=`+${gain}XP`;const nx=nextUnlock(),prev=[...CH].reverse().find(c=>c.xp<=XP).xp;
- $('rxpb').style.width=(nx?100*(XP-prev)/(nx.xp-prev):100)+'%';$('rxpnote').textContent=`ランク${rankOf(XP)}　合計${XP}XP　`+(nx?`つぎのファイターまで あと${nx.xp-XP}XP`:'すべてのファイターを解放しました！');
- $('unlock').hidden=!newly.length;if(newly.length){const c=newly[newly.length-1];thumb($('ucv'),c,false);$('utitle').textContent=`新しいファイター「${c.n}」が仲間になった！`;$('utext').textContent=`${c.k}・ひっさつわざ「${c.mv}」`+(newly.length>1?`（ほか${newly.length-1}体も解放）`:'');setTimeout(()=>{[784,988,1175,1568].forEach((f,i)=>tone(f,.16,'square',f,.06,i*.1))},900)}
- $('sent').textContent='';
- if(S.pm==='class'&&EP){const rec={i:Date.now().toString(36)+Math.random().toString(36).slice(2,6),b:+S.lb,t:Math.round(Date.now()/1000),lv:S.lv,w:win?1:0,o:G.ok,ng:G.ng,m:G.maxc,tm:Math.round(time),av:Math.round(avg*10)/10,f:S.ch};
-  const qu=store.get('q',[]);qu.push({k:S.lc,r:rec});store.set('q',qu.slice(-100));$('sent').textContent='先生に結果を送っています…';flush(true)}
- setTimeout(()=>{show('result');$('again').focus()},calm?200:1400)}
-function pause(v){if(!G||G.ph==='end')return;paused=v;$('stop').hidden=!v;if(v)$('resume').focus()}
-$('pause').onclick=()=>pause(true);$('resume').onclick=()=>pause(false);
-$('quit').onclick=$('home').onclick=()=>{if(G&&G.pt)clearTimeout(G.pt);G=null;$('gbox').hidden=true;paused=false;$('hud').hidden=$('panel').hidden=$('card').hidden=true;$('msg').textContent='';drawMenu();show('menu')};
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&G&&G.ph!=='end')pause(true)});
-
-/* ===== 絵 ===== */
-const cv=$('cv'),g=cv.getContext('2d');let W=1,H=1,parts=[],T=0;
-const fit=()=>{const r=cv.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);W=Math.max(1,r.width);H=Math.max(1,r.height);cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0)};
-new ResizeObserver(fit).observe($('arena'));fit();
-const ST=[{a:'#2fb4ff',b:'#bff0ff',h:'#6fd07a',f:'#ffd88a',l:'#f3b95c',s:'#fff6b0'},{a:'#ff7a59',b:'#ffd3a1',h:'#c65a7a',f:'#ffcf8a',l:'#e9a35f',s:'#fff0a8'},{a:'#4a3aa8',b:'#c58cff',h:'#2c2370',f:'#7d6fe0',l:'#6a5bd0',s:'#ffe7a3'},{a:'#ff4a3d',b:'#ffb347',h:'#5a1f2e',f:'#ffb04a',l:'#e07f2c',s:'#fff1a8'}];
-function fpos(side){const s=Math.min(H*.2,W*.13)*(G&&G.raid&&side?1.6:1),gy=H*.86-s*.9;const P=side?G?.c:G?.p;const dir=side?-1:1;
- const base=side?(G&&G.raid?W*.72:W*.76):W*.24,ax=P&&P.a>=0?Math.sin(Math.min(1,P.a)*Math.PI)*(W*.4):0;return{x:base+dir*ax-dir*(P?P.kb*s*.35:0),y:gy,s}}
-function bg(){const st=ST[S.lv<=3?0:S.lv<=6?1:S.lv<=9?2:3],gy=H*.7;
- const gr=g.createLinearGradient(0,0,0,gy);gr.addColorStop(0,st.a);gr.addColorStop(1,st.b);g.fillStyle=gr;g.fillRect(0,0,W,gy+1);
- g.save();g.translate(W/2,gy*.95);g.globalAlpha=.18;g.fillStyle='#fff';for(let i=0;i<12;i++){g.rotate(Math.PI/6+(calm?0:T*.0008));g.beginPath();g.moveTo(0,0);g.lineTo(-W*.08,-W);g.lineTo(W*.08,-W);g.fill()}g.restore();
- g.beginPath();g.arc(W*.5,gy*.62,Math.min(W,H)*.14,0,7);g.fillStyle=st.s;g.fill();
- g.fillStyle=st.h;g.beginPath();g.moveTo(0,gy);for(let i=0;i<=10;i++)g.quadraticCurveTo(W*(i-.5)/10,gy-H*(.1+.06*Math.sin(i*2.3)),W*i/10,gy-H*.04);g.lineTo(W,gy+1);g.fill();
- g.fillStyle=st.f;g.fillRect(0,gy,W,H-gy);g.strokeStyle=st.l;g.lineWidth=3;for(let i=-6;i<=6;i++){g.beginPath();g.moveTo(W/2+i*W*.05,gy);g.lineTo(W/2+i*W*.22,H);g.stroke()}
- for(let i=1;i<4;i++){const y=gy+(H-gy)*(i*i)/16;g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}}
-function fighter(side){const P=side?G.c:G.p,p=fpos(side);
- g.save();g.translate(p.x,p.y+Math.sin(T*3+side)*p.s*.03);
- g.fillStyle='rgba(29,20,70,.25)';g.beginPath();g.ellipse(0,p.s*.98,p.s*.55,p.s*.12,0,0,7);g.fill();
- g.scale(side?-p.s:p.s,p.s);if(P.hit>0&&!calm)g.rotate((side?1:-1)*P.hit*.25);
- if(P.hit>.3&&Math.floor(T*24)%2)g.globalAlpha=.45;
- drawF(g,P.ch,T+side*1.3);
- g.restore();
- if(side&&!G.raid&&G.ph==='q'&&G.cpu.think){const bx=p.x-p.s*.3,by=p.y-p.s*1.55;g.fillStyle='#fff';g.strokeStyle=INK;g.lineWidth=3;g.beginPath();g.ellipse(bx,by,p.s*.42,p.s*.24,0,0,7);g.fill();g.stroke();
-  if(G.cpu.stun>G.now){g.fillStyle='#e5285e';g.font=`400 ${p.s*.34}px "Dela Gothic One",sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('×',bx,by+2)}
-  else for(let i=0;i<3;i++){g.fillStyle=INK;g.globalAlpha=.3+.7*((Math.floor(T*3)%3)===i);g.beginPath();g.arc(bx+(i-1)*p.s*.15,by,p.s*.045,0,7);g.fill();g.globalAlpha=1}}}
-function burst(x,y,n,col,big){for(let i=0;i<n;i++){const a=Math.random()*7,v=(80+Math.random()*320)*(big?1.4:1),c=col==='rainbow'?pick(['#ff5d8f','#ffb21f','#ffe14f','#4fd27a','#4fb2ff','#9a6bff']):pick([col,'#fff','#ffd23f']);parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-120,l:.5+Math.random()*.5,r:3+Math.random()*(big?10:6),c,a})}}
-let prev=0;
-function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-prev)/1000);prev=now;if(paused)dt=0;T+=dt;
- g.save();if(G&&G.shake>0&&!calm){g.translate((Math.random()-.5)*14*G.shake,(Math.random()-.5)*14*G.shake);G.shake-=dt}
- bg();
- if(!G){const s=Math.min(H*.2,W*.13);[[W*.22,1],[W*.78,4]].forEach(([x,i],k)=>{g.save();g.translate(x,H*.86-s*.9+Math.sin(T*3+k)*s*.04);g.scale(k?-s:s,s);drawF(g,CH[unlocked(i)?i:k],T+k);g.restore()})}
- else{G.now+=dt;
-  if(G.mt>0){G.mt-=dt;if(G.mt<=0&&G.ph!=='count')$('msg').textContent=''}
-  if(G.ph==='count'){const c=Math.ceil(G.cd-.6);G.cd-=dt;const m=G.cd>.6?String(c):'ファイト！';if($('msg').textContent!==m){$('msg').textContent=m;m==='ファイト！'?SE.go():SE.count()}if(G.cd<=0){G.t0=G.now;nextQ()}}
-  if(G.ph==='q'&&!G.raid){if(G.now>=G.cpu.at&&!(G.cpu.stun>G.now)){if(G.cpu.ok){G.cpu.think=0;cpuHit()}else{G.cpu.stun=G.now+1.5;planCpu(.6);G.cpu.at+=1.5}}
-   if($('ans').classList.contains('lock')&&G.lock<=G.now)$('ans').classList.remove('lock');}
-  if(G.ph==='anim'){G.anim+=dt;const A=G.atk.A;A.a=Math.min(1,G.anim/.5);if(!G.atk.done&&A.a>=.5){G.atk.done=true;land()}if(A.a>=1)A.a=-1;
-   if(G.anim>=G.animLen){if(G.raid){if(G.atk.keepQ){G.ph='q';$('ans').classList.add('lock')}else nextQ()}else if(G.c.hp<=0)finish(true);else if(G.p.hp<=0)finish(false);else nextQ()}}
-  if(G.raid&&G.revive&&G.now>=G.revive){G.revive=0;G.p.hp=HP;hpDraw();$('msg').innerHTML='<small>ふっかつ！</small>';G.mt=1}
-  for(const P of[G.p,G.c]){P.hit=Math.max(0,P.hit-dt*2.5);P.kb=Math.max(0,P.kb-dt*3)}
-  if(G.ph==='q'&&G.raid&&$('ans').classList.contains('lock')&&G.lock<=G.now)$('ans').classList.remove('lock');
-  if(G.ph!=='end'){let s=Math.floor(G.ph==='count'?0:G.now-G.t0);if(G.raid){s=Math.max(0,Math.ceil(G.left-(G.now-G.leftAt)));if(s<=0&&G.ph!=='lobby'&&!G.zero){G.zero=1;$('msg').textContent='そこまで！';rpoll()}}$('clock').textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`}
-  if(G.ph==='anim'&&G.atk.sp&&G.atk.done&&G.anim<.9){const a=fpos(G.atk.A===G.p?0:1),b=fpos(G.atk.B===G.p?0:1),f=G.atk.A.ch.fx;g.save();g.globalAlpha=Math.max(0,.9-G.anim);g.lineCap='round';
-   const cols=f==='rainbow'?['#ff5d8f','#ffb21f','#ffe14f','#4fd27a','#4fb2ff']:[f,'#fff'];cols.forEach((c,i)=>{g.strokeStyle=c;g.lineWidth=(cols.length-i)*a.s*.12;g.beginPath();g.moveTo(a.x,a.y-a.s*.3);g.lineTo(b.x,b.y-b.s*.3);g.stroke()});g.restore()}
-  const order=G.atk&&G.atk.A===G.p&&G.ph==='anim'?[1,0]:[0,1];order.forEach(fighter);
-  G.fx=G.fx.filter(f=>(f.t+=dt)<1);for(const f of G.fx){g.save();g.globalAlpha=1-f.t;g.font=`400 ${Math.max(24,H*.07)}px "Dela Gothic One",sans-serif`;g.textAlign='center';g.lineWidth=7;g.strokeStyle=INK;g.fillStyle='#fff';g.strokeText(f.v,f.x,f.y-f.t*50);g.fillText(f.v,f.x,f.y-f.t*50);g.restore()}
-  if(G.flash>0){g.fillStyle=`rgba(255,255,255,${G.flash})`;g.fillRect(0,0,W,H);G.flash-=dt}}
- parts=parts.filter(p=>(p.l-=dt)>0);for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=600*dt;g.save();g.translate(p.x,p.y);g.rotate(p.a+T*5);g.globalAlpha=Math.min(1,p.l*3);g.fillStyle=p.c;g.fillRect(-p.r/2,-p.r/2,p.r,p.r*.7);g.restore()}
- g.restore()}
-drawMenu();route();if(S.pm==='class'&&codeOk(S.lc||''))lookLesson();requestAnimationFrame(frame);
-}
-</script></body></html>
+<div id="skill" class="sh" hidden><div><div class="hd"><h2 class="t">必殺技</h2><button data-x>とじる</button></div><p class="nt">入れかえたい場所を選んでから、下の必殺技をおしてください。5問とくと、どちらか1つを使えます。友達との対戦では、カードの強さの差が小さくなります。</p><div class="slots" id="slots"></div><div class="grid" id="wlist"></div></div></div>
+<div id="gacha" class="sh" hidden><div><div class="hd"><h2 class="t" id="gt"></h2><span id="gc"></span><button data-x>とじる</button></div><p class="nt" id="gnote"></p><div class="row"><button class="go" id="gp1">1回まわす（10まい）</button><button class="go" id="gp10">10回まわす（100まい）</button></div><p id="gsay" role="status"></p><div id="gm"></div></div></div>
+<div id="zoo" class="sh" hidden><div><div class="hd"><h2 class="t">なかま・きせかえ</h2><button data-x>とじる</button></div><canvas id="zcv" width="360" height="360" style="width:180px;height:180px;background:#fff;border-radius:14px;display:block;margin:10px auto"></canvas><div class="row" id="ztab"></div><div class="grid" id="zlist"></div></div></div>
+<div id="log" class="sh" hidden><div><div class="hd"><h2 class="t">きろく</h2><button data-x>とじる</button></div><div class="sts" id="tot"></div><h3>最速勝利（いま選んでいる問題）</h3><div class="sc"><table id="bt"></table></div></div></div>
+<div id="opt" class="sh" hidden><div><div class="hd"><h2 class="t">設定</h2><button data-x>とじる</button></div><h3>音</h3><div class="row" id="snd"><button data-v="1">あり</button><button data-v="0">なし</button></div>
+<h3>先生に記録を送る</h3><div id="rec"></div><h3>先生用</h3><div class="row"><button id="teb">記録コードを作る・記録を見る</button></div></div></div>
+<div id="room" class="sh" hidden><div><div class="hd"><h2 class="t" id="rmt"></h2><button data-x>とじる</button></div>
+<div class="pn"><h3 style="margin-top:0">部屋を作る</h3><span class="nt">時間</span><div class="row" id="rtl"><button data-v="120">2分</button><button data-v="180">3分</button><button data-v="300">5分</button></div><div id="rbl"><span class="nt">ボスの強さ</span><div class="row"><button data-v="1">よわい</button><button data-v="2">ふつう</button><button data-v="3">つよい</button></div></div><button class="go" id="rmk" style="width:100%;margin-top:10px;min-height:54px">部屋を作る</button></div>
+<div class="pn"><h3 style="margin-top:0">友達の部屋に入る</h3><input class="num" id="rk" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="部屋のコード" placeholder="4けたのコード"><button class="go" id="rjn" style="width:100%;margin-top:10px;min-height:54px">入る</button></div>
+<p id="rmsg" role="status"></p><p class="nt">問題は、一人ひとりが自分で選んだものが出ます。こうげきの強さは、自分のいつもの速さが基準です。</p></div></div>
+<main id="lob" class="v" hidden><div class="in"><div style="text-align:left"><button id="lq">やめる</button></div><h2 class="t" id="lt"></h2><div class="big t" id="lk"></div><p class="pn" id="ls"></p><div id="lpl"></div><p id="lw" role="status"></p><button id="lgo" class="go" style="min-width:260px;min-height:64px;font:400 28px/1.3 var(--T)">はじめる</button></div></main>
+<main id="res" class="v" hidden><div class="in"><h2 class="t" id="rt"></h2><p id="rs" class="pn"></p><div class="sts" id="rst"></div><p class="pn" id="rgw"></p><div class="pn"><span id="rxp"></span><div class="bar" style="margin:6px 0"><i id="rxb"></i></div><span id="rxn" class="nt"></span></div><div id="unl" class="pn" hidden></div><p id="rsent" class="pn" role="status"></p><div class="row"><button class="go" id="again" style="min-height:58px">もう一回</button><button id="bye">ホームへ</button></div></div></main>
+<div id="stop" class="sh" hidden><div style="max-width:360px;text-align:center"><h2 class="t">とめています</h2><div class="row"><button class="go" id="cont">つづける</button><button id="quit">やめる</button></div></div></div>
+<div id="tea" class="sh" hidden><div><div class="hd"><h2 class="t">先生用</h2><button data-x>とじる</button></div>
+<div class="row" style="align-items:center"><label style="flex:2 1 220px">先生用コード <input id="tk" type="password" autocomplete="off" style="width:12em"></label><button id="tl">記録を読みこむ</button></div>
+<div class="pn"><div class="row" style="align-items:center"><button class="go" id="tm" style="min-height:58px">今日の記録コードを作る</button><input id="tn" maxlength="40" placeholder="メモ（なくてもよい） 例：3校時" style="flex:2 1 200px"></div><div class="big t" id="tc" style="font-size:clamp(50px,12vw,100px);text-align:center"></div><p class="nt">児童は「設定」の「先生に記録を送る」に、このコードと出席番号を入れます。入れたあとの試合だけが届きます。コードは今日だけ使えます。</p></div>
+<p id="tmsg" role="status"></p><div class="row" style="align-items:center"><label>記録コード <select id="ts"></select></label><button id="tcsv">CSVをコピー</button></div><div class="sc" style="margin-top:10px"><table id="tt"></table></div></div></div>
+<script src="config.js?v=5"></script><script src="mondai.js?v=5"></script><script src="chara.js?v=5"></script><script src="waza.js?v=5"></script><script src="game.js?v=5"></script>
+</body></html>
