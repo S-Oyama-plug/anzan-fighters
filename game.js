@@ -20,8 +20,10 @@ const save=()=>{store.set('set',S);store.set('xp',XP);store.set('coin',COIN);sto
 const wz=id=>WZ.find(w=>w.id===id),wear=()=>Object.values(WEAR).filter(id=>CO[id]).map(id=>({id,s:CO[id].s}));
 const unlocked=i=>XP>=CH[i].xp,rankOf=x=>Math.floor(Math.sqrt(x/40))+1,nextUnlock=()=>CH.find(c=>c.xp>XP);
 const xpPct=()=>{const nx=nextUnlock(),p=[...CH].reverse().find(c=>c.xp<=XP).xp;return nx?100*(XP-p)/(nx.xp-p):100};
-const active=()=>planOf(S.g[0],S.md,S.am),selKey=()=>S.g[0]<3?'g'+S.g[0]:`m${S.md}${S.g[0]}${S.md==='k'&&S.g[0]===3?'r'+S.am:''}`;
-const setName=()=>modeName(S.g[0],S.md,S.am);
+/* QS：友達との部屋で決めた問題。ないときは、自分がホームで選んだ問題 */
+let QS=null;const own=()=>({g:S.g[0],md:S.md,am:S.am}),cur=()=>QS||own(),nameOf=q=>modeName(q.g,q.md,q.am);
+const active=()=>{const q=cur();return planOf(q.g,q.md,q.am)},selKey=()=>S.g[0]<3?'g'+S.g[0]:`m${S.md}${S.g[0]}${S.md==='k'&&S.g[0]===3?'r'+S.am:''}`;
+const setName=()=>nameOf(cur());
 
 /* ===== その子に合わせる =====
  * SK：単元ごとの段階（0〜3）。1回で解けた問題が2問続くと上がり、ヒントやまちがいがあると下がる
@@ -41,7 +43,7 @@ function makeQ(u){const l=[];for(let i=0;i<9;i++){const q=u.f();q.h=hardness(u,q
 /** 1・2年のおまかせ：やさしい単元2つから始め、できるようになったら次の単元を加える */
 function opened(a){let k=2;while(k<a.length&&a.slice(0,k).every(u=>{const n=skOf(u.id).h.length;return n>=3&&rateOf(u.id)>=.65||n>=10}))k++;return a.slice(0,k)}
 /** まちがいのすぐあとは、その子が得意な単元から出す */
-function pickUnit(){let a=active();if(S.g[0]<3)a=opened(a);if(a.length<2||!G.soft)return pick(a);G.soft=0;return pick([...a].sort((x,y)=>rateOf(y.id)-rateOf(x.id)).slice(0,Math.ceil(a.length/3)))}
+function pickUnit(){let a=active();if(cur().g<3)a=opened(a);if(a.length<2||!G.soft)return pick(a);G.soft=0;return pick([...a].sort((x,y)=>rateOf(y.id)-rateOf(x.id)).slice(0,Math.ceil(a.length/3)))}
 function learned(u,clean,t){const k=skOf(u.id);k.h=[...k.h,clean?1:0].slice(-10);if(clean){if(++k.c>=2&&k.s<3){k.s++;k.c=0;G.up.set(u.id,(G.up.get(u.id)||0)+1)}}else{k.c=0;if(k.s>0){k.s--;G.up.set(u.id,(G.up.get(u.id)||0)-1)}}
  store.set('sk',SK);if(t<90){PACES=[...PACES,Math.round(t/u.d*10)/10].slice(-11);store.set('pace',PACES)}}
 
@@ -51,7 +53,7 @@ const SE={hit(){tone(900,.12,'sawtooth',200);tone(120,.3,'triangle',50,.2,.06)},
 
 /* ===== 画面の切りかえ ===== */
 const SHEETS=['sset','skill','gacha','zoo','log','opt','qr','room','tea'],PAGES=['home','lob','res'];
-function page(id){for(const i of PAGES)$(i).hidden=i!==id;for(const i of SHEETS)$(i).hidden=true;$('stop').hidden=true;if(id==='home')drawHome()}
+function page(id){for(const i of PAGES)$(i).hidden=i!==id;for(const i of SHEETS)$(i).hidden=true;$('stop').hidden=true;if(id==='home'){QS=null;drawHome()}}
 function sheet(id){for(const i of SHEETS)$(i).hidden=i!==id;if(!id)drawHome()}
 document.addEventListener('click',e=>{if(e.target.closest('[data-x]')){if(location.hash)history.replaceState(null,'',location.pathname+location.search);sheet(null)}});
 const seg=(id,v)=>{for(const b of $(id).querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.v===String(v))};
@@ -225,7 +227,7 @@ $('sks').onclick=e=>{const b=e.target.closest('button');if(b){useSkill(+b.datase
 
 /* ひとりで */
 const lvName=()=>S.lv?'レベル'+S.lv:'じぶんに合わせる',AF=()=>store.get('af',1.7);
-function startSolo(){const o=CH.map((c,i)=>i).filter(i=>i!==S.ch),strong=o.filter(i=>CH[i].xp>=(S.lv>=7?2000:0));G=newG({kind:'s',sk:0});G.c=actor(CH[pick(strong.length?strong:o)],[]);openBattle();$('cn').textContent=G.c.ch.n+(S.lv?`（レベル${S.lv}）`:'')}
+function startSolo(){QS=null;const o=CH.map((c,i)=>i).filter(i=>i!==S.ch),strong=o.filter(i=>CH[i].xp>=(S.lv>=7?2000:0));G=newG({kind:'s',sk:0});G.c=actor(CH[pick(strong.length?strong:o)],[]);openBattle();$('cn').textContent=G.c.ch.n+(S.lv?`（レベル${S.lv}）`:'')}
 function planCpu(f){if(!S.lv){G.cpu={at:G.now+Math.max(4,pace()*G.q.d*AF())*(.85+Math.random()*.4)*(G.hp<=30?1.6:1),ok:true};return}
  const base=Math.max(1.6,8.6-.72*(S.lv-1));G.cpu={at:G.now+Math.max(1.1,base*(G.q.d||1)*(.75+Math.random()*.5)*f),ok:Math.random()<.6+.042*(S.lv-1)}}
 function cpuTurn(){if(!S.lv){hurt(6);planCpu(1);bars();return endCheck()}
@@ -236,25 +238,35 @@ function endCheck(){if(G.kind==='s'){if(G.ehp<=0)finish(1);else if(G.hp<=0)finis
 /* ===== 友達と（対戦・協力） ===== */
 let NET=null;const PID=store.get('pid',rid());store.set('pid',PID);
 const look=()=>({f:S.ch,c:wear()});
-function openRoom(){$('rmt').textContent=S.play==='v'?'対戦（1対1）':'協力（2〜6人）';$('rbl').hidden=S.play!=='c';seg('rtl',S.tl);seg('rbl',S.bl);$('rmsg').textContent=EP?'':ERR.noep;$('rk').value='';sheet('room')}
+/* 部屋の問題は1つの数にして、待ち合わせ中の「自分のようす」の hp の欄で伝える（待ち合わせ中は体力を使わないため）。
+ * 1：それぞれが選んだ問題　それ以外：学年×100＋モードの番号×10＋あまり */
+const packQ=q=>q?q.g*100+MD.findIndex(x=>x[0]===q.md)*10+(q.am?1:0):1;
+function unpackQ(n){if(n===1)return{all:0};const g=Math.floor(n/100),m=MD[Math.floor(n/10)%10],am=n%10;if(!(g>=1&&g<=6)||!m||am>1||g>=3&&!PLAN[m[0]][g])return null;return{all:1,g,md:m[0],am}}
+const RQ=()=>S.rq;
+function drawRoomQ(){const q=RQ();seg('rsm',S.rsm);$('rqs').hidden=!S.rsm;$('rgr').innerHTML=GN.map((n,i)=>`<button data-v="${i+1}" style="flex:1 1 70px">${n}</button>`).join('');seg('rgr',q.g);
+ $('rmdb').hidden=q.g<3;if(q.g>=3&&!PLAN[q.md][q.g])q.md='k';$('rmd').innerHTML=MD.filter(([k])=>q.g<3||PLAN[k][q.g]).map(([k,n])=>`<button data-v="${k}">${n}</button>`).join('');seg('rmd',q.md);$('ramb').hidden=!(q.g===3&&q.md==='k');seg('ram',q.am)}
+onSeg('rsm',v=>{S.rsm=+v;drawRoomQ()});onSeg('rgr',v=>{RQ().g=+v;drawRoomQ()});onSeg('rmd',v=>{RQ().md=v;drawRoomQ()});onSeg('ram',v=>{RQ().am=+v;drawRoomQ()});
+/** 待ち合わせの画面に出す、時間・ボス・問題の説明 */
+function lobInfo(){const q=NET.q&&unpackQ(NET.q);$('ls').textContent=`${NET.tl/60}分${NET.m==='c'?'・ボスは'+['よわい','ふつう','つよい'][NET.bl-1]:''}　`+(!q?'問題を確かめています…':q.all?`みんなの問題：${nameOf(q)}`:`自分の問題：${nameOf(own())}`)}
+function openRoom(){if(S.rsm===undefined)S.rsm=1;if(!S.rq)S.rq=own();drawRoomQ();$('rmt').textContent=S.play==='v'?'対戦（1対1）':'協力（2〜6人）';$('rbl').hidden=S.play!=='c';seg('rtl',S.tl);seg('rbl',S.bl);$('rmsg').textContent=EP?'':ERR.noep;$('rk').value='';sheet('room')}
 onSeg('rtl',v=>{S.tl=+v;seg('rtl',v)});onSeg('rbl',v=>{S.bl=+v;seg('rbl',v)});
-async function enter(q,b){b.disabled=true;$('rmsg').textContent='つないでいます…';try{const r=await api({...q,p:PID,l:look()});if(r.ok){NET={k:r.k,m:r.m,tl:r.tl,bl:r.bl,g:r.g,r:null,wait:2000};lobby()}else $('rmsg').textContent=errText(r.err)}catch(e){$('rmsg').textContent=errText(e)}b.disabled=false}
-$('rmk').onclick=()=>enter({a:'rmk',m:S.play,tl:S.tl,bl:S.bl},$('rmk'));
+async function enter(q,b,qn){b.disabled=true;$('rmsg').textContent='つないでいます…';try{const r=await api({...q,p:PID,l:look()});if(r.ok){NET={k:r.k,m:r.m,tl:r.tl,bl:r.bl,g:r.g,r:null,q:qn||0};lobby()}else $('rmsg').textContent=errText(r.err)}catch(e){$('rmsg').textContent=errText(e)}b.disabled=false}
+$('rmk').onclick=()=>enter({a:'rmk',m:S.play,tl:S.tl,bl:S.bl},$('rmk'),packQ(S.rsm?RQ():null));
 $('rjn').onclick=()=>{const k=$('rk').value.trim();if(!/^\d{4}$/.test(k)){$('rmsg').textContent='4けたのコードを入れてください。';return}enter({a:'rjn',k},$('rjn'))};
-function lobby(){G=null;hideBattle();page('lob');$('lt').textContent=NET.m==='v'?'対戦の部屋':'協力の部屋';$('lk').textContent=NET.k;$('ls').textContent=`${NET.tl/60}分${NET.m==='c'?'・ボスは'+['よわい','ふつう','つよい'][NET.bl-1]:''}　自分の問題：${setName()}`;$('lpl').innerHTML='';$('lgo').hidden=true;$('lw').textContent='';poll()}
+function lobby(){G=null;QS=null;hideBattle();page('lob');$('lt').textContent=NET.m==='v'?'対戦の部屋':'協力の部屋';$('lk').textContent=NET.k;lobInfo();$('lpl').innerHTML='';$('lgo').hidden=true;$('lw').textContent='';poll()}
 $('lq').onclick=()=>{const k=NET&&NET.k;stopNet();if(k)api({a:'rlv',k,p:PID}).catch(()=>{});page('home')};
 function stopNet(){if(NET){clearTimeout(NET.t);NET=null}}
 $('lgo').onclick=async()=>{$('lgo').disabled=true;$('lw').textContent='はじめます…';try{const r=await api({a:'rgo',k:NET.k,p:PID});if(!r.ok&&NET)$('lw').textContent=errText(r.err)}catch(e){$('lw').textContent=errText(e)}$('lgo').disabled=false;if(NET&&!NET.busy)poll()};
 /** 自分のようすを送り、みんなのようすを受け取る。返事が遅いときは間かくを広げる */
 async function poll(){if(!NET||NET.busy)return;clearTimeout(NET.t);const me=NET,t0=performance.now();me.busy=1;let w=2500;
- const d=G&&G.net?{td:Math.round(G.td*10)/10,got:Math.round(G.got*10)/10,hp:Math.round(G.hp*10)/10,n:G.ok+G.seen,sk:G.sk,w:G.lastSk||'',fin:G.fin}:{};
+ const d=G&&G.net?{td:Math.round(G.td*10)/10,got:Math.round(G.got*10)/10,hp:Math.round(G.hp*10)/10,n:G.ok+G.seen,sk:G.sk,w:G.lastSk||'',fin:G.fin}:me.q?{hp:me.q}:{};
  try{const r=await api({a:'rpl',k:me.k,p:PID,g:me.g,d});if(NET!==me)return;if(!r.ok){if(r.err==='none'||r.err==='out')return netLost(errText(r.err));throw 0}me.fail=0;const rt=performance.now()-t0;w=clamp(rt*1.5,2000,9000);me.rt=rt;onNet(r,rt)}
  catch(e){if(NET!==me)return;if(e)console.error(e);me.fail=(me.fail||0)+1;if(!G)$('lw').textContent=ERR.net;else if(me.fail>=5&&!G.net.over)return netLost('通信が切れました。')}
  finally{me.busy=0}
  if(NET===me){if(G&&G.fin)w=Math.min(w,2000);if(G&&G.fin===2&&!me.told){me.told=1;w=50}clearTimeout(me.t);if(G&&G.ph==='end'&&performance.now()-G.endT>30000)return;me.t=setTimeout(poll,w*(.9+Math.random()*.2))}}
 function netLost(t){if(G&&G.net&&!G.net.over){G.net.over=1;finish(2,t);stopNet()}else if(!G){stopNet();page('home');openRoom();$('rmsg').textContent=t}}
 function onNet(r,rt){NET.r=r;
- if(!G||!G.net){NET.g=r.g;if(r.st==='run')return startNet(r,rt);
+ if(!G||!G.net){NET.g=r.g;if(!NET.q&&r.st!=='run'){const h=r.pl.map(p=>p.hp).find(x=>x>0&&unpackQ(x));if(h){NET.q=h;lobInfo()}}if(r.st==='run')return startNet(r,rt);
   const ps=r.pl.filter(p=>!p.gone);$('lpl').innerHTML=ps.map(p=>`<div><canvas width="240" height="240"></canvas>${esc(CH[p.f]?.n||'')}${p===r.pl[r.i]?'<br>（自分）':''}</div>`).join('');[...$('lpl').querySelectorAll('canvas')].forEach((c,i)=>thumb(c,CH[ps[i].f]||CH[0],false,ps[i].c));
   $('lgo').hidden=r.i!==0||ps.length<2;$('lw').textContent=ps.length<2?'友達にコードを伝えてください。':r.i===0?'みんながそろったら「はじめる」をおしてください。':'部屋を作った人が始めるのを待っています…';return}
  if(r.g!==G.net.g)return;const n=G.net,others=r.pl.filter((_,i)=>i!==n.i);G.others=others;
@@ -268,7 +280,7 @@ function onNet(r,rt){NET.r=r;
   else if(G.fin&&!n.over&&(others.every(o=>o.fin||o.gone)||performance.now()>n.dead)){n.over=1;G.fin=2;finish(0)}}}
 /** 相手（ボス）の残りの体力。まだ届いていない自分のこうげきも引いて見せる */
 function netHp(){const os=G.others||[];if(G.kind==='v'){const o=os[0];G.ehp=o&&o.hp>=0?o.hp-(G.td-o.got):G.emax-G.td}else G.ehp=G.emax-G.td-os.reduce((a,o)=>a+o.td,0)}
-function startNet(r,rt){const me=r.pl[r.i],os=r.pl.filter((_,i)=>i!==r.i),m=NET.tl/60;
+function startNet(r,rt){const rq=NET.q&&unpackQ(NET.q);QS=rq&&rq.all?{g:rq.g,md:rq.md,am:rq.am}:null;const me=r.pl[r.i],os=r.pl.filter((_,i)=>i!==r.i),m=NET.tl/60;
  G=newG({kind:NET.m,td:0,got:0,sk:0,osk:0,fin:0,others:os,net:{g:r.g,i:r.i}});G.p=actor(CH[S.ch],wear());
  if(NET.m==='v'){G.max=G.hp=G.emax=G.ehp=Math.round(40*m);G.c=actor(CH[os[0].f]||CH[0],os[0].c)}
  else{G.emax=G.ehp=Math.round([42,50,58][NET.bl-1]*m*r.pl.length);G.c=actor(BOSS,[]);G.mates=os.map(o=>actor(CH[o.f]||CH[0],o.c));G.bat=14}
@@ -298,7 +310,7 @@ function hideBattle(){$('hud').hidden=$('panel').hidden=$('card').hidden=true;$(
 /** もう一回：友達とのときは、同じ部屋の待ち合わせにもどる */
 $('again').onclick=async()=>{if(!G||G.kind==='s')return startSolo();if(!NET){goHome();return openRoom()}
  const k=NET.k,b=$('again');b.disabled=true;$('rsent').textContent='部屋にもどっています…';clearTimeout(NET.t);const me=NET;
- for(let i=0;i<8;i++){if(NET!==me)break;try{if(!me.busy)await api({a:'rpl',k,p:PID,g:me.g,d:{td:G.td,got:G.got,hp:G.hp,n:G.ok+G.seen,sk:G.sk,w:G.lastSk||'',fin:2}});const r=await api({a:'rjn',k,p:PID,l:look()});if(NET!==me)break;if(r.ok&&r.g!==G.net.g){NET={k:r.k,m:r.m,tl:r.tl,bl:r.bl,g:r.g,r:null};b.disabled=false;return lobby()}if(!r.ok&&!['busy'].includes(r.err)){$('rsent').textContent=errText(r.err);break}}catch{}await new Promise(f=>setTimeout(f,2500))}
+ for(let i=0;i<8;i++){if(NET!==me)break;try{if(!me.busy)await api({a:'rpl',k,p:PID,g:me.g,d:{td:G.td,got:G.got,hp:G.hp,n:G.ok+G.seen,sk:G.sk,w:G.lastSk||'',fin:2}});const r=await api({a:'rjn',k,p:PID,l:look()});if(NET!==me)break;if(r.ok&&r.g!==G.net.g){NET={k:r.k,m:r.m,tl:r.tl,bl:r.bl,g:r.g,r:null,q:me.q};b.disabled=false;return lobby()}if(!r.ok&&!['busy'].includes(r.err)){$('rsent').textContent=errText(r.err);break}}catch{}await new Promise(f=>setTimeout(f,2500))}
  b.disabled=false;if(NET===me)$('rsent').textContent='まだもどれません。少し待って、もう一度おしてください。'};
 function goHome(){stopNet();G=null;paused=false;hideBattle();page('home')}
 $('bye').onclick=$('quit').onclick=goHome;
