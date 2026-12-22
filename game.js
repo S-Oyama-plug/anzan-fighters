@@ -50,7 +50,7 @@ let ac;function tone(f,d=.12,type='square',to=f,v=.06,at=0){if(!S.snd)return;try
 const SE={hit(){tone(900,.12,'sawtooth',200);tone(120,.3,'triangle',50,.2,.06)},big(){tone(500,.4,'sawtooth',1500,.08);tone(90,.5,'triangle',40,.25,.15)},ng(){tone(220,.22,'square',140)},ouch(){tone(300,.3,'square',80,.07)},count(){tone(660,.1,'triangle')},go(){tone(990,.3,'triangle',1320,.1)},win(){[523,659,784,1047,784,1047].forEach((f,i)=>tone(f,.18,'triangle',f,.12,i*.14))},lose(){[392,494,587].forEach((f,i)=>tone(f,.25,'triangle',f,.1,i*.2))},key(){tone(700,.03,'square',700,.02)},full(){[784,988].forEach((f,i)=>tone(f,.12,'triangle',f,.09,i*.09))},up(){[784,988,1175,1568].forEach((f,i)=>tone(f,.16,'square',f,.06,i*.1))}};
 
 /* ===== 画面の切りかえ ===== */
-const SHEETS=['sset','skill','gacha','zoo','log','opt','room','tea'],PAGES=['home','lob','res'];
+const SHEETS=['sset','skill','gacha','zoo','log','opt','qr','room','tea'],PAGES=['home','lob','res'];
 function page(id){for(const i of PAGES)$(i).hidden=i!==id;for(const i of SHEETS)$(i).hidden=true;$('stop').hidden=true;if(id==='home')drawHome()}
 function sheet(id){for(const i of SHEETS)$(i).hidden=i!==id;if(!id)drawHome()}
 document.addEventListener('click',e=>{if(e.target.closest('[data-x]')){if(location.hash)history.replaceState(null,'',location.pathname+location.search);sheet(null)}});
@@ -66,6 +66,7 @@ function drawHome(){save();
  const rc=recOn();$('recb').hidden=!rc;if(rc)$('recb').textContent=`先生に送っています（${rc.b}番）`}
 $('modes').onclick=e=>{const b=e.target.closest('button');if(b){S.play=b.dataset.m;SE.key();drawHome()}};
 $('setb').onclick=()=>{drawSet();sheet('sset')};$('optb').onclick=$('recb').onclick=()=>{drawOpt();sheet('opt')};
+$('qrb').onclick=()=>sheet('qr');
 $('eq0').onclick=()=>{SLOT=0;drawSkill();sheet('skill')};$('eq1').onclick=()=>{SLOT=1;drawSkill();sheet('skill')};
 $('g1').onclick=()=>openGacha('w');$('g2').onclick=()=>openGacha('c');$('zoob').onclick=()=>{drawZoo();sheet('zoo')};$('logb').onclick=()=>{drawLog();sheet('log')};
 $('go').onclick=()=>S.play==='s'?startSolo():openRoom();
