@@ -52,7 +52,7 @@ let ac;function tone(f,d=.12,type='square',to=f,v=.06,at=0){if(!S.snd)return;try
 const SE={hit(){tone(900,.12,'sawtooth',200);tone(120,.3,'triangle',50,.2,.06)},big(){tone(500,.4,'sawtooth',1500,.08);tone(90,.5,'triangle',40,.25,.15)},ng(){tone(220,.22,'square',140)},ouch(){tone(300,.3,'square',80,.07)},count(){tone(660,.1,'triangle')},go(){tone(990,.3,'triangle',1320,.1)},win(){[523,659,784,1047,784,1047].forEach((f,i)=>tone(f,.18,'triangle',f,.12,i*.14))},lose(){[392,494,587].forEach((f,i)=>tone(f,.25,'triangle',f,.1,i*.2))},key(){tone(700,.03,'square',700,.02)},full(){[784,988].forEach((f,i)=>tone(f,.12,'triangle',f,.09,i*.09))},up(){[784,988,1175,1568].forEach((f,i)=>tone(f,.16,'square',f,.06,i*.1))}};
 
 /* ===== 画面の切りかえ ===== */
-const SHEETS=['sset','skill','gacha','zoo','log','opt','qr','room','tea'],PAGES=['home','lob','res'];
+const SHEETS=['sset','skill','gacha','zoo','log','opt','cls','qr','room','tea'],PAGES=['home','lob','res'];
 function page(id){for(const i of PAGES)$(i).hidden=i!==id;for(const i of SHEETS)$(i).hidden=true;$('stop').hidden=true;if(id==='home'){QS=null;drawHome()}}
 function sheet(id){for(const i of SHEETS)$(i).hidden=i!==id;if(!id)drawHome()}
 document.addEventListener('click',e=>{if(e.target.closest('[data-x]')){if(location.hash)history.replaceState(null,'',location.pathname+location.search);sheet(null)}});
@@ -65,9 +65,9 @@ function drawHome(){save();
  [0,1].forEach(i=>{const w=wz(EQ[i]);$('eq'+i).style.cssText='padding:0;border:0;background:none';$('eq'+i).innerHTML=wzCard(w,WO[w.id].s)});
  $('who').textContent=CH[S.ch].n;for(const b of $('modes').children)b.setAttribute('aria-pressed',b.dataset.m===S.play);
  $('setb').innerHTML=esc(setName())+`<small>${S.play==='s'?(S.lv?'強さ レベル'+S.lv:'強さは じぶんに合わせる')+'・':''}おして変える</small>`;$('go').textContent=S.play==='s'?'バトル！':'部屋へ';
- const rc=recOn();$('recb').hidden=!rc;if(rc)$('recb').textContent=`先生に送っています（${rc.b}番）`}
+ const rc=recOn();$('recb').textContent=rc?`${rc.b}番で入っています`:'学級コードで入る'}
 $('modes').onclick=e=>{const b=e.target.closest('button');if(b){S.play=b.dataset.m;SE.key();drawHome()}};
-$('setb').onclick=()=>{drawSet();sheet('sset')};$('optb').onclick=$('recb').onclick=()=>{drawOpt();sheet('opt')};
+$('setb').onclick=()=>{drawSet();sheet('sset')};$('optb').onclick=()=>{drawOpt();sheet('opt')};$('recb').onclick=()=>{drawRec();sheet('cls')};
 $('qrb').onclick=()=>sheet('qr');
 $('eq0').onclick=()=>{SLOT=0;drawSkill();sheet('skill')};$('eq1').onclick=()=>{SLOT=1;drawSkill();sheet('skill')};
 $('g1').onclick=()=>openGacha('w');$('g2').onclick=()=>openGacha('c');$('zoob').onclick=()=>{drawZoo();sheet('zoo')};$('logb').onclick=()=>{drawLog();sheet('log')};
@@ -113,20 +113,21 @@ const stats=()=>({w:0,l:0,combo:0,top:0,wl:{},...store.get('stats',{})}),tiles=l
 /* ===== 受け取り口 ===== */
 const EP=typeof window.KB_ENDPOINT==='string'&&/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(window.KB_ENDPOINT.trim())?window.KB_ENDPOINT.trim():'';
 async function api(body){if(!EP)throw'noep';const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);try{const r=await fetch(EP,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),redirect:'follow',signal:c.signal});if(!r.ok)throw'net';return await r.json()}finally{clearTimeout(t)}}
-const ERR={none:'その部屋は見つかりません。コードを確かめてください。',full:'その部屋は、もういっぱいです。',busy:'その部屋は、いま遊んでいます。終わるまで待ってください。',out:'部屋から出ています。もう一度入ってください。',few:'友達が入るまで待ってください。',host:'部屋を作った人が始めます。',bad:'受け取り口が古いため、まだ使えません。先生に知らせてください。',net:'つながりません。もう一度ためしてください。',noep:'受け取り口が設定されていません。',code:'記録コードが違うか、今日のコードではありません。',key:'先生用コードが違います。',locked:'まちがいが続いたため、10分ほど使えません。'};
+const ERR={none:'その部屋は見つかりません。コードを確かめてください。',full:'その部屋は、もういっぱいです。',busy:'その部屋は、いま遊んでいます。終わるまで待ってください。',out:'部屋から出ています。もう一度入ってください。',few:'友達が入るまで待ってください。',host:'部屋を作った人が始めます。',bad:'受け取り口が古いため、まだ使えません。先生に知らせてください。',net:'つながりません。もう一度ためしてください。',noep:'受け取り口が設定されていません。',code:'学級コードが違うか、今日のコードではありません。',key:'先生用コードが違います。',locked:'まちがいが続いたため、10分ほど使えません。'};
 const errText=e=>ERR[e]||ERR.net;
 
 /* 先生への記録：コードを入れた日の、入れたあとの試合だけを送る */
 const recOn=()=>{const r=store.get('rec',null);return r&&r.d===today()?r:null};
-function drawOpt(){seg('snd',S.snd?1:0);const r=recOn();$('rec').innerHTML=r?`<p style="margin:0">記録コード ${r.k}・${r.b}番で、これからの試合を送ります。今日が終わると自動で止まります。</p><div class="row" style="margin-top:8px"><button id="rcx">送るのをやめる</button></div>`:
- `<p class="nt" style="margin:0 0 8px">先生からコードを聞いたときだけ入れてください。入れなければ、記録はどこにも送られません。</p><div class="row" style="align-items:center"><input id="rck" class="num" style="flex:2 1 170px;width:auto" inputmode="numeric" maxlength="5" autocomplete="off" aria-label="記録コード" placeholder="5けた"><label>出席番号 <select id="rcb"><option value="">--</option>${Array.from({length:45},(_,i)=>`<option>${i+1}</option>`).join('')}</select></label><button class="go" id="rcg">送る</button></div><p id="rcm" role="status" style="margin:6px 0 0"></p>`;
- if(r)$('rcx').onclick=()=>{store.set('rec',null);drawOpt()};
+function drawOpt(){seg('snd',S.snd?1:0)}
+function drawRec(){const r=recOn();$('rec').innerHTML=r?`<p style="margin:0">${r.b}番で入っています（学級コード ${r.k}）。これからの試合の記録が先生に届きます。今日が終わると自動で止まります。</p><div class="row" style="margin-top:8px"><button id="rcx">出る</button></div>`:
+ `<p class="nt" style="margin:0 0 8px">先生からコードを聞いたときだけ入れてください。入れなければ、記録はどこにも送られません。</p><div class="row" style="align-items:center"><input id="rck" class="num" style="flex:2 1 170px;width:auto" inputmode="numeric" maxlength="5" autocomplete="off" aria-label="学級コード" placeholder="5けた"><label>出席番号 <select id="rcb"><option value="">--</option>${Array.from({length:45},(_,i)=>`<option>${i+1}</option>`).join('')}</select></label><button class="go" id="rcg">入る</button></div><p id="rcm" role="status" style="margin:6px 0 0"></p>`;
+ if(r)$('rcx').onclick=()=>{store.set('rec',null);drawRec()};
  else $('rcg').onclick=async()=>{const k=$('rck').value.trim(),b=+$('rcb').value;if(!/^\d{5}$/.test(k)||!b){$('rcm').textContent='5けたのコードと出席番号を入れてください。';return}$('rcg').disabled=true;$('rcm').textContent='確かめています…';
-  try{const x=await api({a:'chk',k});if(x.ok){store.set('rec',{k,b,d:today()});return drawOpt()}$('rcm').textContent=errText(x.err)}catch(e){$('rcm').textContent=errText(e)}$('rcg').disabled=false}}
+  try{const x=await api({a:'chk',k});if(x.ok){store.set('rec',{k,b,d:today()});return drawRec()}$('rcm').textContent=errText(x.err)}catch(e){$('rcm').textContent=errText(e)}$('rcg').disabled=false}}
 onSeg('snd',v=>{S.snd=v==='1';drawOpt();tone(660,.1)});
 let sending=false;
 async function flush(){if(sending)return;const all=store.get('q2',[]).filter(x=>x.d===today());if(!all.length){store.set('q2',[]);return}sending=true;const k=all[0].k,b=all.filter(x=>x.k===k).slice(0,30);let more=false;
- try{const r=await api({a:'send',k,r:b.map(x=>x.r)});if(!r.ok&&r.err!=='code')throw r.err;const done=new Set(r.ok?r.ids:b.map(x=>x.r.i)),left=store.get('q2',[]).filter(x=>!done.has(x.r.i));store.set('q2',left);more=left.length>0&&done.size>0;$('rsent').textContent=r.ok?'先生に記録を送りました。':'記録コードが使えないため、送れませんでした。'}
+ try{const r=await api({a:'send',k,r:b.map(x=>x.r)});if(!r.ok&&r.err!=='code')throw r.err;const done=new Set(r.ok?r.ids:b.map(x=>x.r.i)),left=store.get('q2',[]).filter(x=>!done.has(x.r.i));store.set('q2',left);more=left.length>0&&done.size>0;$('rsent').textContent=r.ok?'先生に記録を送りました。':'学級コードが使えないため、送れませんでした。'}
  catch{$('rsent').textContent='いまは記録を送れませんでした。次の試合のあとに、もう一度送ります。'}sending=false;if(more)setTimeout(flush,500)}
 
 /* ===== 先生用 ===== */
@@ -134,9 +135,9 @@ let TR={cs:[],k:'',r:[]};
 $('teb').onclick=()=>openTea();
 function openTea(){$('tk').value=store.get('tkey','');sheet('tea');drawTea()}
 const tkey=()=>{const k=$('tk').value.trim();if(!k)$('tmsg').textContent='先生用コードを入れてください。';return k};
-async function tload(k){const t=tkey();if(!t)return;$('tmsg').textContent='読みこんでいます…';try{const r=await api({a:'list',t,k:k||''});if(!r.ok){$('tmsg').textContent=errText(r.err);return}store.set('tkey',t);TR=r;$('tmsg').textContent=r.cs.length?`${r.r.length}試合の記録があります。`:'記録コードは、まだ作っていません。';drawTea()}catch(e){$('tmsg').textContent=errText(e)}}
+async function tload(k){const t=tkey();if(!t)return;$('tmsg').textContent='読みこんでいます…';try{const r=await api({a:'list',t,k:k||''});if(!r.ok){$('tmsg').textContent=errText(r.err);return}store.set('tkey',t);TR=r;$('tmsg').textContent=r.cs.length?`${r.r.length}試合の記録があります。`:'学級コードは、まだ作っていません。';drawTea()}catch(e){$('tmsg').textContent=errText(e)}}
 $('tl').onclick=()=>tload($('ts').value);$('ts').onchange=()=>tload($('ts').value);
-$('tm').onclick=async()=>{const t=tkey();if(!t)return;$('tm').disabled=true;$('tmsg').textContent='作っています…';try{const r=await api({a:'cmk',t,n:$('tn').value});if(r.ok){store.set('tkey',t);$('tc').textContent=r.k;$('tmsg').textContent='記録コードを作りました。児童に伝えてください。';TR={cs:[{k:r.k,t:Date.now()/1000,n:$('tn').value},...TR.cs],k:r.k,r:[]};$('tn').value='';drawTea()}else $('tmsg').textContent=errText(r.err)}catch(e){$('tmsg').textContent=errText(e)}$('tm').disabled=false};
+$('tm').onclick=async()=>{const t=tkey();if(!t)return;$('tm').disabled=true;$('tmsg').textContent='作っています…';try{const r=await api({a:'cmk',t,n:$('tn').value});if(r.ok){store.set('tkey',t);$('tc').textContent=r.k;$('tmsg').textContent='学級コードを作りました。児童に伝えてください。';TR={cs:[{k:r.k,t:Date.now()/1000,n:$('tn').value},...TR.cs],k:r.k,r:[]};$('tn').value='';drawTea()}else $('tmsg').textContent=errText(r.err)}catch(e){$('tmsg').textContent=errText(e)}$('tm').disabled=false};
 function tsum(){const m=new Map();for(const r of TR.r){if(!m.has(r.b))m.set(r.b,[]);m.get(r.b).push(r)}const sum=(a,k)=>a.reduce((s,x)=>s+x[k],0);
  return[...m].sort((a,b)=>a[0]-b[0]).map(([b,a])=>{const o=sum(a,'o'),x=sum(a,'x'),t=a.filter(y=>y.o>0);return[b,a.length,sum(a,'n'),o,o+x?Math.round(100*o/(o+x))+'%':'-',sum(a,'c'),t.length?(t.reduce((s,y)=>s+y.av*y.o,0)/sum(t,'o')).toFixed(1):'-',[...new Set(a.map(y=>y.u))].join('、')]})}
 const TH=['番号','試合','といた問題','自分でできた','正答率','できるようになった','平均の時間（秒）','問題'];
