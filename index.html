@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <title>あんざんファイターズ</title>
-<meta name="claude:search" content="暗算の答えを先に出したほうが攻撃できる、CPU対戦の算数バトルゲーム。基礎計算・分数の計算・その他の種類と小学1〜6年の学年を選んで始め、テンキーか4択で答える。CPUの強さは10段階。経験値で動物やロボのファイターが解放される。計算ゲーム、算数格闘ゲーム。">
+<meta name="claude:search" content="暗算の答えを先に出したほうが攻撃できる、CPU対戦の算数バトルゲーム。基礎計算・分数の計算・その他の種類と小学1〜6年の学年を選んで始め、テンキーか4択で答える。CPUの強さは10段階。経験値で動物やロボのファイターが解放される。授業モードでは先生が作った6けたの授業コードで参加し、結果が先生用画面に集まる。計算ゲーム、算数格闘ゲーム。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
 <style>
@@ -16,7 +16,7 @@ button:hover{filter:brightness(.96)}button:active{transform:translateY(2px)}butt
 [hidden]{display:none!important}
 .fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1;margin:0 .08em;font-size:.72em}.fr i{font-style:normal;padding:0 .12em}.fr i:first-child{border-bottom:.08em solid currentColor;padding-bottom:.06em}.fr i:last-child{padding-top:.06em}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style></head><body>
+</style><script src="config.js"></script></head><body>
 <style>
 #app{height:100dvh;display:flex;flex-direction:column}
 #arena{position:relative;flex:1;overflow:hidden;min-height:240px}
@@ -82,6 +82,11 @@ h3{font-size:17px;margin:18px 0 8px}
 .roster button{display:grid;justify-items:center;gap:2px;padding:6px;border:4px solid transparent;background:var(--soft)}
 .roster button[aria-pressed=true]{border-color:var(--pink);background:#fff0f6}
 .roster canvas{width:84px;height:84px}.roster b{font-size:14px}.roster small{font-size:12px;font-weight:500;color:#4d4675}
+.pm{margin-top:14px}.pm button{min-height:52px;font-size:17px}
+.idrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#lcode,#tkey{font-family:inherit;font-size:22px;font-weight:800;letter-spacing:.15em;width:8.5em;min-height:48px;border:3px solid var(--ink);border-radius:12px;padding:4px 10px;color:var(--ink);background:#fff}
+#tkey{font-size:16px;letter-spacing:.05em;width:10em}
+select{font-family:inherit;font-size:16px;min-height:48px;border:3px solid var(--ink);border-radius:12px;padding:4px 8px;background:#fff;color:var(--ink)}
 #start{position:sticky;bottom:8px;z-index:1;width:100%;font-size:24px;min-height:62px;margin-top:16px}
 .note{font-size:14px;color:#4d4675;margin:8px 0 0}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 20px}
@@ -91,8 +96,10 @@ h3{font-size:17px;margin:18px 0 8px}
 <h1>あんざん<br>ファイターズ</h1><p class="lead">計算を先にといて、こうげきだ！</p>
 <div class="sheet">
 <div class="rank"><b id="rk">1</b><div><strong id="rkname">ランク</strong><div class="xpbar"><i id="xpb"></i></div></div><small id="xpnote"></small></div>
-<h3>1　問題の種類（いくつでも選べます）</h3><div class="chips" id="cats"></div>
-<h3>2　学年（いくつでも選べます）</h3><div class="chips" id="grades"></div>
+<div class="mode pm" id="pm"><button data-p="self">自主学習モード</button><button data-p="class">授業モード</button></div>
+<div id="selfbox"><h3>1　問題の種類（いくつでも選べます）</h3><div class="chips" id="cats"></div>
+<h3>2　学年（いくつでも選べます）</h3><div class="chips" id="grades"></div></div>
+<div id="classbox" hidden><h3>授業コードと出席番号</h3><div class="idrow"><input id="lcode" inputmode="numeric" maxlength="6" placeholder="6けたの数字" autocomplete="off" aria-label="授業コード"><select id="lban" aria-label="出席番号"></select><span>番</span></div><p class="note" id="lmsg"></p></div>
 <h3>出る問題</h3><p class="note" id="unote" style="margin:0 0 8px"></p><div id="units"></div>
 <div class="two"><div><h3>CPUの強さ</h3><div class="lvs" id="lvs"></div><p class="note" id="lvnote"></p></div>
 <div><h3>答え方</h3><div class="mode" id="mode"><button data-m="pad">テンキー</button><button data-m="ch">4つから選ぶ</button></div><p class="note" id="best"></p></div></div>
@@ -100,6 +107,7 @@ h3{font-size:17px;margin:18px 0 8px}
 <button id="start" class="go">バトル開始！</button>
 <p class="note">テンキーのときは、キーボードの数字と Enter でも答えられます。「4つから選ぶ」は1〜4のキーでも選べます。記録と経験値は、このタブレット（ブラウザ）に保存されます。</p>
 <div class="mode" style="margin-top:10px"><button id="snd"></button><button id="recs">きろく</button></div>
+<p class="note"><a href="#sensei" id="tlink" style="color:var(--ink);font-weight:800">先生用：授業コードを作る・結果を見る</a></p>
 </div></div></div>
 
 <style>
@@ -115,7 +123,7 @@ table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;p
 <div class="ov" id="result" hidden><div class="box sheet">
 <h2 id="rt"></h2><p id="rsub" style="margin:4px 0 0"></p>
 <div class="stats" id="rstats"></div>
-<p id="newbest"></p>
+<p id="newbest"></p><p class="note" id="sent" style="margin:0 0 10px"></p>
 <div><strong>けいけんち <span id="xpgain"></span></strong><div class="xpbar" style="margin-top:6px"><i id="rxpb"></i></div><p class="note" id="rxpnote" style="margin-top:4px"></p></div>
 <div id="unlock" hidden><canvas width="168" height="168" id="ucv"></canvas><div><strong id="utitle"></strong><p class="note" id="utext" style="margin:2px 0 0"></p></div></div>
 <div class="row"><button id="again" class="go">もう一回</button><button id="home">メニューへ</button></div></div></div>
@@ -128,6 +136,29 @@ table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;p
 <p class="note">最速勝利は、選んだ問題の種類・学年の組み合わせと、CPUのレベルごとに記録します。</p>
 <div class="row"><button id="recback">もどる</button></div></div></div>
 
+<style>
+.code{font:400 clamp(44px,12vw,72px)/1.1 "Dela Gothic One",sans-serif;letter-spacing:.12em;margin:10px 0 2px}
+#tnew{background:#fff5c9;border-radius:14px;padding:6px 16px 12px;margin-top:12px}
+.tl{display:grid;gap:6px}.tl div{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--soft);border-radius:12px;padding:6px 12px}.tl b{font:400 22px/1.2 "Dela Gothic One",sans-serif;letter-spacing:.08em}.tl span{flex:1;font-size:14px}
+.tbar{display:flex;gap:8px 14px;flex-wrap:wrap;align-items:center}
+.scroll{overflow-x:auto}#tres td,#tres th{white-space:nowrap}#tres tr.top td{background:#fff6cf}
+</style>
+<div class="ov" id="teacher" hidden><div class="box sheet">
+<div class="tbar"><h2 style="margin:0">先生用：授業モード</h2><button id="tback" style="margin-left:auto">もどる</button></div>
+<h3>授業コードを作る</h3>
+<p class="note" style="margin-top:0">問題の種類と学年を選んで「コードを作る」を押してください。児童はこの6けたのコードと出席番号を入れて参加します。CPUの強さは児童が選びます。</p>
+<div class="chips" id="tcats"></div><div class="chips" id="tgrades" style="margin-top:8px"></div>
+<p class="note" id="tunote"></p>
+<button id="tmk" class="go" style="width:100%;margin-top:6px">コードを作る</button>
+<div id="tnew" hidden><div class="code" id="tcode"></div><p id="tdesc" style="margin:0"></p></div>
+<h3>作ったコード</h3><div class="tl" id="tlist"></div><p class="note" id="tlnote"></p>
+<h3>結果を見る</h3>
+<div class="tbar"><label>先生用コード <input id="tkey" type="password" autocomplete="off" spellcheck="false"></label><label>授業コード <select id="tsel"></select></label><button id="tload" class="go">読みこむ</button></div>
+<p class="note" id="tstat" role="status"></p>
+<div class="stats" id="tsum"></div>
+<div class="scroll"><table id="tres"><thead><tr><th>番号</th><th>回数</th><th>勝ち</th><th>勝った最高レベル</th><th>正解</th><th>正答率</th><th>平均の答える時間</th><th>最高連続</th><th>正解数の順位</th></tr></thead><tbody></tbody></table></div>
+<div class="row"><button id="tcsv">CSVをコピー</button></div>
+</div></div>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -289,24 +320,36 @@ function drawF(g,ch,T,silhouette){
 function thumb(cv,ch,locked){const g=cv.getContext('2d'),w=cv.width;g.clearRect(0,0,w,w);g.save();g.translate(w/2,w*.55);g.scale(w*.32,w*.32);drawF(g,ch,0,locked);g.restore()}
 
 /* ===== 設定・保存 ===== */
-const S=Object.assign({g:[2],cat:['k'],lv:3,mode:'pad',ch:0,snd:true},store.get('set',{}));
+const S=Object.assign({pm:'self',lc:'',lb:'',g:[2],cat:['k'],lv:3,mode:'pad',ch:0,snd:true},store.get('set',{}));
 let XP=store.get('xp',0);
 const unlocked=i=>XP>=CH[i].xp;
 const rankOf=x=>Math.floor(Math.sqrt(x/40))+1;
 const nextUnlock=()=>CH.find(c=>c.xp>XP);
-const active=()=>U.filter(u=>S.g.includes(u.g)&&S.cat.includes(u.cat));
-const selKey=()=>[...S.cat].sort().join('')+[...S.g].sort().join(''),bestKey=()=>selKey()+'-'+S.lv;
-const selName=()=>CAT.filter(c=>S.cat.includes(c[0])).map(c=>c[1]).join('・')+'／'+S.g.map(g=>GN[g-1]).join('・');
+/* ===== 授業コード：種類（3ビット）と学年（6ビット）を6けたの数字に入れる ===== */
+const luhn=s=>{let sum=0;for(let i=0;i<s.length;i++){let d=+s[s.length-1-i];if(i%2===0){d*=2;if(d>9)d-=9}sum+=d}return(10-sum%10)%10};
+const CATB={k:1,f:2,o:4};
+function mkCode(cat,g){const set=cat.reduce((a,c)=>a|CATB[c],0)|g.reduce((a,x)=>a|1<<(x-1),0)<<3,p=R(0,194)*512+set,x=String((p*7919+12345)%100000).padStart(5,'0');return x+luhn(x)}
+function readCode(c){if(!/^\d{6}$/.test(c)||luhn(c.slice(0,5))!==+c[5])return null;const p=((+c.slice(0,5)-12345)%100000+100000)%100000*17679%100000,set=p%512;if(Math.floor(p/512)>=195||!(set&7)||!(set>>3))return null;
+ return{cat:Object.keys(CATB).filter(k=>set&CATB[k]),g:[1,2,3,4,5,6].filter(x=>set>>3&1<<(x-1))}}
+const sel=()=>S.pm==='class'?(readCode(S.lc||'')||{cat:[],g:[]}):{cat:S.cat,g:S.g};
+const active=()=>{const c=sel();return U.filter(u=>c.g.includes(u.g)&&c.cat.includes(u.cat))};
+const selKey=()=>{const c=sel();return[...c.cat].sort().join('')+[...c.g].sort().join('')},bestKey=()=>selKey()+'-'+S.lv;
+const nameOf=c=>CAT.filter(x=>c.cat.includes(x[0])).map(x=>x[1]).join('・')+'／'+[...c.g].sort().map(g=>GN[g-1]).join('・');
+const selName=()=>nameOf(sel());
 const mmss=s=>`${Math.floor(s/60)}分${String(Math.round(s%60)).padStart(2,'0')}秒`;
 const save=()=>store.set('set',S);
 
 function drawMenu(){
+ for(const b of $('pm').children)b.setAttribute('aria-pressed',b.dataset.p===S.pm);
+ $('selfbox').hidden=S.pm!=='self';$('classbox').hidden=S.pm!=='class';
+ if(S.pm==='class'){if($('lcode').value!==S.lc)$('lcode').value=S.lc;const lc=readCode(S.lc);
+  $('lmsg').textContent=!S.lc?'先生から聞いた6けたの授業コードを入れてください。':S.lc.length<6?'6けた入れてください。':!lc?'授業コードが正しくありません。もう一度確かめてください。':!S.lb?`「${nameOf(lc)}」の授業です。出席番号を選んでください。`:`「${nameOf(lc)}」の授業に、${S.lb}番で参加します。`+(EP?'結果は先生に送られます。':'')}
  $('cats').innerHTML=CAT.map(([k,n])=>`<button data-c="${k}" aria-pressed="${S.cat.includes(k)}">${n}</button>`).join('');
  $('grades').innerHTML=GN.map((n,i)=>`<button data-g="${i+1}" aria-pressed="${S.g.includes(i+1)}">${n}</button>`).join('');
  const us=active();
  $('units').innerHTML=CAT.filter(([k])=>us.some(u=>u.cat===k)).map(([k,n])=>`<h4>${n}</h4><div class="units">${us.filter(u=>u.cat===k).map(u=>`<div><span><span class="g">${GN[u.g-1]}</span>${esc(u.n)}</span><em>${html(u.ex)}</em></div>`).join('')}</div>`).join('');
- const n=us.length;$('unote').textContent=!S.cat.length?'問題の種類を1つ以上選んでください。':!S.g.length?'学年を1つ以上選んでください。':n?`この${n}種類の問題がまざって出ます。`:`選んだ学年には「${CAT.filter(c=>S.cat.includes(c[0])).map(c=>c[1]).join('・')}」の問題がありません。分数の計算は3年から、その他は5年からです。`;
- $('start').disabled=!n;
+ const n=us.length;$('unote').textContent=S.pm==='class'?(n?`この${n}種類の問題がまざって出ます。`:''):!S.cat.length?'問題の種類を1つ以上選んでください。':!S.g.length?'学年を1つ以上選んでください。':n?`この${n}種類の問題がまざって出ます。`:`選んだ学年には「${CAT.filter(c=>S.cat.includes(c[0])).map(c=>c[1]).join('・')}」の問題がありません。分数の計算は3年から、その他は5年からです。`;
+ $('start').disabled=!n||(S.pm==='class'&&!S.lb);
  $('lvs').innerHTML=Array.from({length:10},(_,i)=>`<button data-l="${i+1}" aria-pressed="${S.lv===i+1}">${i+1}</button>`).join('');
  $('lvnote').textContent=['','とてもゆっくり。はじめての人に','ゆっくり','すこしゆっくり','ふつうより少しやさしい','ふつう','すこし速い','速い','とても速い','かなり速くて、ほとんど間違えない','さいきょう。ほぼ間違えない'][S.lv];
  for(const b of $('mode').children)b.setAttribute('aria-pressed',b.dataset.m===S.mode);
@@ -320,16 +363,65 @@ function drawMenu(){
  $('xpnote').textContent=nx?`つぎのファイター解放まで あと${nx.xp-XP}XP`:'すべてのファイターを解放しました！';
  $('snd').textContent=S.snd?'音：あり':'音：なし';save()}
 $('grades').onclick=e=>{const b=e.target.closest('button');if(!b)return;const g=+b.dataset.g;S.g=S.g.includes(g)?S.g.filter(x=>x!==g):[...S.g,g].sort();drawMenu();$('grades').querySelector(`[data-g="${g}"]`).focus()};
+$('pm').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.pm=b.dataset.p;drawMenu()};
+$('lban').innerHTML='<option value="">--</option>'+Array.from({length:45},(_,i)=>`<option>${i+1}</option>`).join('');$('lban').value=S.lb;
+$('lban').onchange=()=>{S.lb=$('lban').value;drawMenu()};
+$('lcode').oninput=()=>{const v=$('lcode').value.replace(/\D/g,'').slice(0,6);if(v!==$('lcode').value)$('lcode').value=v;S.lc=v;drawMenu()};
 $('cats').onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=b.dataset.c;S.cat=S.cat.includes(c)?S.cat.filter(x=>x!==c):[...S.cat,c];drawMenu();$('cats').querySelector(`[data-c="${c}"]`).focus()};
 $('lvs').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.lv=+b.dataset.l;drawMenu();$('lvs').querySelector(`[data-l="${S.lv}"]`).focus()};
 $('mode').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.mode=b.dataset.m;drawMenu()};
 $('roster').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.c;if(!unlocked(i)){tone(200,.15);return}S.ch=i;drawMenu();$('roster').querySelector(`[data-c="${i}"]`).focus();tone(880,.08)};
 $('snd').onclick=()=>{S.snd=!S.snd;drawMenu();tone(660,.1)};
-function show(id){for(const i of['menu','result','stop','records'])$(i).hidden=i!==id}
+function show(id){for(const i of['menu','result','stop','records','teacher'])$(i).hidden=i!==id}
 $('recs').onclick=()=>{const st=store.get('stats',{w:0,l:0,combo:0,top:0}),best=store.get('best',{}),wins=st.wl||{};
  $('tot').innerHTML='';for(const[l,v]of[['勝った回数',st.w+'回'],['負けた回数',st.l+'回'],['勝った最高レベル',st.top?'レベル'+st.top:'-'],['最高連続正解',st.combo+'問']]){const d=document.createElement('div'),b=document.createElement('b');b.textContent=v;d.append(l,b);$('tot').append(d)}
  const k=selKey();$('bt').tBodies[0].innerHTML=Array.from({length:10},(_,i)=>{const t=best[k+'-'+(i+1)];return`<tr><td>レベル${i+1}</td><td>${t?mmss(t):'-'}</td><td>${(wins[k+'-'+(i+1)]||0)}回</td></tr>`}).join('');show('records')};
 $('recback').onclick=()=>show('menu');
+
+/* ===== 受け取り口 ===== */
+const EP=typeof window.KB_ENDPOINT==='string'&&/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(window.KB_ENDPOINT.trim())?window.KB_ENDPOINT.trim():'';
+async function api(body){const r=await fetch(EP,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),redirect:'follow'});if(!r.ok)throw'net';return r.json()}
+let flushing=false;
+async function flush(show){if(!EP||flushing)return;const qu=store.get('q',[]);if(!qu.length)return;flushing=true;const k=qu[0].k,batch=qu.filter(x=>x.k===k).slice(0,30);let more=false;
+ try{const r=await api({a:'asend',k,r:batch.map(x=>x.r)});if(!r.ok&&r.err!=='code')throw r.err;const sent=new Set(batch.map(x=>x.r.i));const left=store.get('q',[]).filter(x=>!sent.has(x.r.i));store.set('q',left);more=left.length>0;
+  if(show)$('sent').textContent=r.ok?'結果を先生に送りました。':'授業コードが正しくないため、結果は送られませんでした。'}
+ catch{if(show)$('sent').textContent='いまは結果を送れませんでした。次にこのページを開いたとき、もう一度送ります。'}
+ flushing=false;if(more)setTimeout(()=>flush(false),500)}
+if(EP)setTimeout(()=>flush(false),1500);
+
+/* ===== 先生用 ===== */
+const TS={cat:['k'],g:[3]};let TR=[];
+const tcodes=()=>store.get('codes',[]);
+function drawTeacher(){
+ $('tcats').innerHTML=CAT.map(([k,n])=>`<button data-c="${k}" aria-pressed="${TS.cat.includes(k)}">${n}</button>`).join('');
+ $('tgrades').innerHTML=GN.map((n,i)=>`<button data-g="${i+1}" aria-pressed="${TS.g.includes(i+1)}">${n}</button>`).join('');
+ const n=U.filter(u=>TS.g.includes(u.g)&&TS.cat.includes(u.cat)).length;$('tunote').textContent=n?`${n}種類の問題が出ます。`:'この組み合わせには問題がありません。種類と学年を選び直してください。';$('tmk').disabled=!n;
+ const list=tcodes();$('tlist').innerHTML=list.map(c=>{const s=readCode(c.code);return`<div><b>${esc(c.code)}</b><span>${s?esc(nameOf(s)):''}　${esc(c.d)}</span></div>`}).join('');
+ $('tlnote').textContent=list.length?'このブラウザで作ったコードです（新しい順・最大30件）。':'まだ作っていません。';
+ const cur=$('tsel').value,ks=[...new Set([...list.map(c=>c.code),...TR.map(r=>r.k)])];
+ $('tsel').innerHTML=ks.map(k=>`<option value="${k}"${k===cur?' selected':''}>${k}${readCode(k)?'（'+esc(nameOf(readCode(k)))+'）':''}</option>`).join('')||'<option value="">--</option>';
+ tres()}
+$('tcats').onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=b.dataset.c;TS.cat=TS.cat.includes(c)?TS.cat.filter(x=>x!==c):[...TS.cat,c];drawTeacher()};
+$('tgrades').onclick=e=>{const b=e.target.closest('button');if(!b)return;const g=+b.dataset.g;TS.g=TS.g.includes(g)?TS.g.filter(x=>x!==g):[...TS.g,g].sort();drawTeacher()};
+$('tmk').onclick=()=>{const code=mkCode(TS.cat,TS.g),d=new Date(),dd=`${d.getMonth()+1}月${d.getDate()}日 ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;
+ store.set('codes',[{code,d:dd},...tcodes().filter(c=>c.code!==code)].slice(0,30));$('tcode').textContent=code;$('tdesc').textContent=`${nameOf(readCode(code))}　児童に伝えてください。`;$('tnew').hidden=false;drawTeacher();$('tsel').value=code;tres()};
+async function tload(){if(!EP){$('tstat').textContent='受け取り口が設定されていないため、結果は見られません。';return}const key=$('tkey').value.trim();if(!key){$('tstat').textContent='先生用コードを入れてください。';return}
+ $('tstat').textContent='読みこんでいます…';try{const r=await api({a:'alist',t:key});if(!r.ok){$('tstat').textContent=r.err==='key'?'先生用コードが違います。':r.err==='locked'?'まちがいが続いたため、しばらく開けません。10分ほど待ってください。':'読みこめませんでした。受け取り口のCode.gsが新しいものになっているか確かめてください。';return}
+  store.set('tkey',key);TR=r.r;const d=new Date();$('tstat').textContent=`${d.getHours()}時${String(d.getMinutes()).padStart(2,'0')}分に読みこみました。`;drawTeacher()}
+ catch{$('tstat').textContent='受け取り口につながりませんでした。'}}
+$('tload').onclick=tload;$('tkey').onkeydown=e=>{if(e.key==='Enter')tload()};$('tsel').onchange=tres;
+function tstats(){const k=$('tsel').value,rows=TR.filter(r=>r.k===k),by=new Map();for(const r of rows){if(!by.has(r.b))by.set(r.b,[]);by.get(r.b).push(r)}
+ return[...by].sort((a,b)=>a[0]-b[0]).map(([b,a])=>{const o=a.reduce((s,r)=>s+r.o,0),ng=a.reduce((s,r)=>s+r.ng,0),wl=a.filter(r=>r.w).map(r=>r.lv);return{b,n:a.length,w:wl.length,top:wl.length?Math.max(...wl):0,o,ng,rate:o+ng?Math.round(100*o/(o+ng)):0,av:a.length?a.reduce((s,r)=>s+r.av,0)/a.length:0,m:Math.max(...a.map(r=>r.m))}})}
+function tres(){const st=tstats(),tb=$('tres').tBodies[0];tb.textContent='';
+ const rank=new Map();[...st].sort((a,b)=>b.o-a.o).forEach((x,i,arr)=>rank.set(x.b,i&&arr[i-1].o===x.o?rank.get(arr[i-1].b):i+1));
+ for(const x of st){const tr=document.createElement('tr');if(rank.get(x.b)<=3)tr.className='top';for(const v of[x.b+'番',x.n+'回',x.w+'回',x.top?'レベル'+x.top:'-',x.o+'問',x.rate+'%',x.av.toFixed(1)+'秒',x.m+'問',rank.get(x.b)+'位']){const td=document.createElement('td');td.textContent=v;tr.append(td)}tb.append(tr)}
+ $('tres').hidden=!st.length;$('tcsv').disabled=!st.length;
+ $('tsum').innerHTML='';if(st.length){for(const[l,v]of[['参加した児童',st.length+'人'],['遊んだ回数',st.reduce((s,x)=>s+x.n,0)+'回'],['正答率',Math.round(100*st.reduce((s,x)=>s+x.o,0)/Math.max(1,st.reduce((s,x)=>s+x.o+x.ng,0)))+'%']]){const d=document.createElement('div'),b=document.createElement('b');b.textContent=v;d.append(l,b);$('tsum').append(d)}}
+ else if(TR.length)$('tstat').textContent+=' この授業コードの記録はまだありません。'}
+$('tcsv').onclick=async()=>{const st=tstats(),csv=[['授業コード','番号','回数','勝ち','勝った最高レベル','正解','正答率','平均の答える時間（秒）','最高連続'],...st.map(x=>[$('tsel').value,x.b,x.n,x.w,x.top||'',x.o,x.rate+'%',x.av.toFixed(1),x.m])].map(l=>l.join(',')).join('\r\n');
+ try{await navigator.clipboard.writeText(csv);$('tcsv').textContent='コピーしました'}catch{$('tcsv').textContent='コピーできませんでした'}setTimeout(()=>$('tcsv').textContent='CSVをコピー',2500)};
+$('tback').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);drawMenu();show('menu')};
+const route=()=>{if(location.hash==='#sensei'&&!G){$('tkey').value=store.get('tkey','');drawTeacher();show('teacher')}};addEventListener('hashchange',route);
 
 /* ===== 音 ===== */
 let ac;function tone(f,d=.12,type='square',to=f,v=.06,at=0){if(!S.snd)return;try{ac=ac||new(window.AudioContext||webkitAudioContext)();if(ac.state==='suspended')ac.resume();const t=ac.currentTime+at,o=ac.createOscillator(),gn=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+d);gn.gain.setValueAtTime(v,t);gn.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(gn).connect(ac.destination);o.start(t);o.stop(t+d)}catch{}}
@@ -430,6 +522,9 @@ function finish(win){G.ph='end';const time=G.now-G.t0;$('hud').hidden=$('panel')
  $('xpgain').textContent=`+${gain}XP`;const nx=nextUnlock(),prev=[...CH].reverse().find(c=>c.xp<=XP).xp;
  $('rxpb').style.width=(nx?100*(XP-prev)/(nx.xp-prev):100)+'%';$('rxpnote').textContent=`ランク${rankOf(XP)}　合計${XP}XP　`+(nx?`つぎのファイターまで あと${nx.xp-XP}XP`:'すべてのファイターを解放しました！');
  $('unlock').hidden=!newly.length;if(newly.length){const c=newly[newly.length-1];thumb($('ucv'),c,false);$('utitle').textContent=`新しいファイター「${c.n}」が仲間になった！`;$('utext').textContent=`${c.k}・ひっさつわざ「${c.mv}」`+(newly.length>1?`（ほか${newly.length-1}体も解放）`:'');setTimeout(()=>{[784,988,1175,1568].forEach((f,i)=>tone(f,.16,'square',f,.06,i*.1))},900)}
+ $('sent').textContent='';
+ if(S.pm==='class'&&EP){const rec={i:Date.now().toString(36)+Math.random().toString(36).slice(2,6),b:+S.lb,t:Math.round(Date.now()/1000),lv:S.lv,w:win?1:0,o:G.ok,ng:G.ng,m:G.maxc,tm:Math.round(time),av:Math.round(avg*10)/10,f:S.ch};
+  const qu=store.get('q',[]);qu.push({k:S.lc,r:rec});store.set('q',qu.slice(-100));$('sent').textContent='先生に結果を送っています…';flush(true)}
  setTimeout(()=>{show('result');$('again').focus()},calm?200:1400)}
 function pause(v){if(!G||G.ph==='end')return;paused=v;$('stop').hidden=!v;if(v)$('resume').focus()}
 $('pause').onclick=()=>pause(true);$('resume').onclick=()=>pause(false);
@@ -482,6 +577,6 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-prev)/
   if(G.flash>0){g.fillStyle=`rgba(255,255,255,${G.flash})`;g.fillRect(0,0,W,H);G.flash-=dt}}
  parts=parts.filter(p=>(p.l-=dt)>0);for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=600*dt;g.save();g.translate(p.x,p.y);g.rotate(p.a+T*5);g.globalAlpha=Math.min(1,p.l*3);g.fillStyle=p.c;g.fillRect(-p.r/2,-p.r/2,p.r,p.r*.7);g.restore()}
  g.restore()}
-drawMenu();requestAnimationFrame(frame);
+drawMenu();route();requestAnimationFrame(frame);
 }
 </script></body></html>
