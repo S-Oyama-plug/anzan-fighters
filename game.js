@@ -285,7 +285,7 @@ $('sks').onclick=e=>{const b=e.target.closest('button');if(b){useSkill(+b.datase
 
 /* ひとりで */
 const lvName=()=>S.lv?'レベル'+S.lv:'じぶんに合わせる',AF=()=>store.get('af',1.7);
-function startSolo(){QS=null;const o=CH.map((c,i)=>i).filter(i=>i!==S.ch),strong=o.filter(i=>CH[i].xp>=(S.lv>=7?2000:0));G=newG({kind:'s',sk:0});G.c=actor(CH[pick(strong.length?strong:o)],[]);openBattle();$('cn').textContent=G.c.ch.n+(S.lv?`（レベル${S.lv}）`:'')}
+function startSolo(){QS=null;const o=CH.map((c,i)=>i).filter(i=>i!==S.ch),strong=o.filter(i=>CH[i].xp>=(S.lv>=7?2000:0));G=newG({kind:'s',sk:0});ALOG.log('anzan-fighters','ひとりで',setName());G.c=actor(CH[pick(strong.length?strong:o)],[]);openBattle();$('cn').textContent=G.c.ch.n+(S.lv?`（レベル${S.lv}）`:'')}
 function planCpu(f){if(!S.lv){G.cpu={at:G.now+Math.max(4,pace()*G.q.d*AF())*(.85+Math.random()*.4)*(G.hp<=30?1.6:1),ok:true};return}
  const base=Math.max(1.6,8.6-.72*(S.lv-1));G.cpu={at:G.now+Math.max(1.1,base*(G.q.d||1)*(.75+Math.random()*.5)*f),ok:Math.random()<.6+.042*(S.lv-1)}}
 function cpuTurn(){if(!S.lv){hurt(6);planCpu(1);bars();return endCheck()}
@@ -339,7 +339,7 @@ function onNet(r,rt){NET.r=r;
 /** 相手（ボス）の残りの体力。まだ届いていない自分のこうげきも引いて見せる */
 function netHp(){const os=G.others||[];if(G.kind==='v'){const o=os[0];G.ehp=o&&o.hp>=0?o.hp-(G.td-o.got):G.emax-G.td}else G.ehp=G.emax-G.td-os.reduce((a,o)=>a+o.td,0)}
 function startNet(r,rt){const rq=NET.q&&unpackQ(NET.q);QS=rq&&rq.all?{g:rq.g,md:rq.md,am:rq.am}:null;const me=r.pl[r.i],os=r.pl.filter((_,i)=>i!==r.i),m=NET.tl/60;
- G=newG({kind:NET.m,td:0,got:0,sk:0,osk:0,fin:0,others:os,net:{g:r.g,i:r.i}});G.p=actor(CH[S.ch],wear());
+ G=newG({kind:NET.m,td:0,got:0,sk:0,osk:0,fin:0,others:os,net:{g:r.g,i:r.i}});ALOG.log('anzan-fighters',NET.m==='v'?'対戦':'協力',setName());G.p=actor(CH[S.ch],wear());
  if(NET.m==='v'){G.max=G.hp=G.emax=G.ehp=Math.round(40*m);G.c=actor(CH[os[0].f]||CH[0],os[0].c)}
  else{G.emax=G.ehp=Math.round([42,50,58][NET.bl-1]*m*r.pl.length);G.c=actor(BOSS,[]);G.mates=os.map(o=>actor(CH[o.f]||CH[0],o.c));G.bat=14}
  G.left=NET.tl;G.cd=Math.max(.7,(r.wait-rt/2)/1000);if(r.wait<0)G.left=Math.max(5,NET.tl+r.wait/1000);openBattle();$('cn').textContent=NET.m==='v'?G.c.ch.n:BOSS.n}

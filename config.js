@@ -1,2 +1,5 @@
 // 授業モードの結果を受け取る Apps Script のURLを "" の中に貼りつけます（gas/Code.gs を使います）。空のままなら、結果は送られません。
 window.KB_ENDPOINT = "https://script.google.com/macros/s/AKfycbyYp91Oop7G0Dv3RvupAzkj40axBNNdMnAYuHMFGjZklb4Tf1NGFTEbGPM7LeUdIjur_Q/exec";
+
+// ゲームのアナリティクス（遊ばれた日時・回数・内容）の受け取り口のURL。漢字ビームのリポジトリの kanri/Code.gs を使います。空のままなら送りません。
+window.STATS_API = "";
