@@ -178,7 +178,7 @@ $('mki').oninput=()=>{mvSure=false};
 /* ===== 先生用 ===== */
 let TR={cur:null,cs:[],k:'',r:[],p:[]},PER=store.get('per','m'),sure=false;
 $('teb').onclick=()=>openTea();
-function openTea(){$('tk').value=store.get('tkey','');sure=false;sheet('tea');drawTea();if($('tk').value)tload('')}
+function openTea(){$('tk').value=store.get('tkey','');sure=fullSure=false;sheet('tea');drawTea();if($('tk').value)tload('')}
 const tkey=()=>{const k=$('tk').value.trim();if(!k)$('tmsg').textContent='先生用コードを入れてください。';return k};
 async function tcall(q,done){const t=tkey();if(!t)return;$('tmsg').textContent='読みこんでいます…';try{const r=await api({...q,t});if(!r.ok||!r.cur){$('tmsg').textContent=errText(r.ok?'bad':r.err);return}store.set('tkey',t);TR=r;PER=r.cur.per;store.set('per',PER);$('tmsg').textContent=done(r);drawTea()}catch(e){$('tmsg').textContent=errText(e)}}
 const tload=k=>tcall({a:'list',k:k||''},r=>r.r.length||(r.p||[]).length?`${new Set([...r.r,...r.p||[]].map(x=>x.b)).size}人から、${r.r.length}試合の記録が届いています。`:'このコードの期間には、まだ記録が届いていません。');
@@ -189,7 +189,10 @@ $('tm').onclick=async()=>{if(TR.cur&&!sure){sure=true;$('tm').textContent='も�
 function tsum(){const m=new Map();for(const r of TR.r){if(!m.has(r.b))m.set(r.b,[]);m.get(r.b).push(r)}const P=TR.p||[],wk=new Set(week().map(dkey)),mi=l=>Math.round(l.reduce((s,x)=>s+x.s,0)/60);for(const p of P)if(!m.has(p.b))m.set(p.b,[]);const sum=(a,k)=>a.reduce((s,x)=>s+x[k],0);
  return[...m].sort((a,b)=>a[0]-b[0]).map(([b,a])=>{const o=sum(a,'o'),x=sum(a,'x'),t=a.filter(y=>y.o>0),q=P.filter(y=>y.b===b),at=Math.max(...[...a,...q].map(y=>y.at||0));return[b,mi(q),mi(q.filter(y=>wk.has(y.d))),a.length,sum(a,'n'),o,o+x?Math.round(100*o/(o+x))+'%':'-',sum(a,'c'),t.length?(t.reduce((s,y)=>s+y.av*y.o,0)/sum(t,'o')).toFixed(1):'-',at?md(at*1000):'-',[...new Set(a.map(y=>y.u))].join('、')]})}
 const TH=['番号','プレイ時間（分）','今週（分）','試合','といた問題','自分でできた','正答率','できるようになった','平均の時間（秒）','最後に送った日','問題'];
-function drawTea(){const c=TR.cur;$('tc').textContent=c?c.k:'';$('tu').textContent=c?`${md(c.u*1000)}まで使えます。期間が終わると、この画面を開いたときに新しいコードに変わります。`:'先生用コードを入れて「読みこむ」をおすと、いまの学級コードが出ます。';seg('tper',PER);if(!sure)$('tm').textContent='新しい学級コードにする';
+/* 見本や動作確認のために、この端末を全部そろったデータにする。先生用コードが通ったあとだけおせる。記録と、問題の難しさ・最速などの成績は変えない */
+let fullSure=false;$('tf').onclick=()=>{if(!TR.cur)return;if(!fullSure){fullSure=true;$('tf').textContent='もう一度おすと、この端末のデータが変わります（元に戻せません）';return}fullSure=false;
+ XP=Math.max(XP,...CH.map(c=>c.xp));COIN=Math.max(COIN,9999);for(const w of WZ)WO[w.id]={s:3,c:0};for(const c of COS)CO[c.id]={s:3,c:0};save();drawHome();drawTea();$('tmsg').textContent='全部そろったデータにしました。「他の端末で開く」でパスキーを作ると、別の端末にもうつせます。'};
+function drawTea(){const c=TR.cur;$('tf').disabled=!c;if(!fullSure)$('tf').textContent='この端末を全部そろったデータにする';$('tc').textContent=c?c.k:'';$('tu').textContent=c?`${md(c.u*1000)}まで使えます。期間が終わると、この画面を開いたときに新しいコードに変わります。`:'先生用コードを入れて「読みこむ」をおすと、いまの学級コードが出ます。';seg('tper',PER);if(!sure)$('tm').textContent='新しい学級コードにする';
  $('ts').innerHTML=TR.cs.map(x=>`<option value="${esc(x.k)}"${x.k===TR.k?' selected':''}>${md(x.t*1000)}〜${md(x.u*1000)}（${esc(x.k)}）</option>`).join('')||'<option value="">--</option>';
  const l=tsum();$('tt').innerHTML=l.length?`<tr>${TH.map(h=>`<th>${h}</th>`).join('')}</tr>`+l.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join(''):'';$('tcsv').disabled=!l.length}
 $('tcsv').onclick=async()=>{try{await navigator.clipboard.writeText([TH,...tsum()].map(r=>r.join(',')).join('\r\n'));$('tmsg').textContent='コピーしました。'}catch{$('tmsg').textContent='コピーできませんでした。'}};
