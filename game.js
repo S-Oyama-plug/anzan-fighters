@@ -87,8 +87,8 @@ $('g1').onclick=()=>openGacha('w');$('g2').onclick=()=>openGacha('c');$('zoob').
 $('go').onclick=()=>S.play==='s'?startSolo():openRoom();
 
 function drawSet(){$('kk').innerHTML=LN.map((n,i)=>`<button data-v="${i}">${n}</button>`).join('');seg('kk',S.k);seg('mo',S.mode);
- $('unote').innerHTML='出る問題：'+active().map(u=>`${esc(u.n)}（${html(u.ex)}）`).join('、');
- $('lvbox').hidden=S.play!=='s';$('lv0').setAttribute('aria-pressed',S.lv===0);$('lvs').innerHTML=Array.from({length:10},(_,i)=>`<button data-v="${i+1}" style="flex:1 1 44px;padding:4px">${i+1}</button>`).join('');seg('lvs',S.lv)}
+ $('unote').innerHTML=`<b>もらえるコイン：${PAYT[S.k]}</b><br>出る問題：`+active().map(u=>`${esc(u.n)}（${html(u.ex)}）`).join('、');
+ $('lvbox').hidden=S.play!=='s';$('lv0').setAttribute('aria-pressed',S.lv===0);$('lvs').innerHTML=Array.from({length:10},(_,i)=>`<button data-v="${i+1}" style="flex:1 1 44px;padding:4px">${i+1}</button>`).join('');seg('lvs',S.lv);$('lvn').textContent=S.lv?`勝つと コインが ${x1(1+S.lv/10)}倍`:'レベルをえらんで勝つと、コインがふえます（レベル1で1.1倍、レベル10で2倍）'}
 onSeg('kk',v=>{S.k=+v;drawSet()});onSeg('mo',v=>{S.mode=v;drawSet()});onSeg('lvs',v=>{S.lv=+v;drawSet()});$('lv0').onclick=()=>{S.lv=0;drawSet()};
 
 /* ===== 必殺技・ガチャ・着せかえ ===== */
@@ -359,10 +359,10 @@ function finish(w,note=''){if(G.ph==='end')return;G.ph='end';G.endT=performance.
  if(k==='s'){if(!S.lv)store.set('af',clamp(AF()*(w?.94:1.25),.9,2.4));if(w){st.w++;const key=selKey()+'-'+S.lv,best=store.get('best',{});st.wl[key]=(st.wl[key]||0)+1;if(S.lv&&(!best[key]||time<best[key])){best[key]=Math.round(time);store.set('best',best);nb=`レベル${S.lv}の最速勝利の新記録！ ${mmss(time)}<br>`}}}
  else if(w===1)st[k==='v'?'v':'b']=(st[k==='v'?'v':'b']||0)+1;
  store.set('stats',st);
- const gx=G.ok*10+G.seen*5+G.can.length*15+G.maxc*3+(w===1?40+(k==='s'?S.lv*12:20):30),b0=XP,nw=CH.filter(c=>c.xp>b0&&c.xp<=b0+gx);XP+=gx;COIN+=n;save();
+ const gx=G.ok*10+G.seen*5+G.can.length*15+G.maxc*3+(w===1?40+(k==='s'?S.lv*12:20):30),b0=XP,nw=CH.filter(c=>c.xp>b0&&c.xp<=b0+gx);XP+=gx;const cn=coinsOf(n,cur(),k==='s'&&w===1?S.lv:0);COIN+=cn;save();
  $('rt').textContent=k==='c'?(w===1?'ボスをたおした！':'タイムアップ！'):w===1?'かち！':w===2?'ひきわけ':'ナイスファイト！';if(note&&w===2)$('rt').textContent='おわり';
  $('rs').textContent=(note?note+'　':'')+(k==='s'?`${G.c.ch.n}（${lvName()}）との勝負`:k==='v'?`${G.c.ch.n}との対戦　のこり体力 ${Math.max(0,Math.ceil(G.hp))} 対 ${Math.max(0,Math.ceil(G.ehp))}`:`${G.mates.length+1}人で協力　ボスの体力 のこり${clamp(Math.ceil(100*G.ehp/G.emax),0,100)}%`)+'　'+setName();
- $('rst').innerHTML=tiles([['といた問題',n+'問'],['できるようになった',G.can.length+'問'],['最高連続正解',G.maxc+'問'],['コイン','＋'+n+'まい'],...(k==='c'?[['みんなで といた',n+(G.others||[]).reduce((a,o)=>a+o.n,0)+'問']]:[])]);
+ $('rst').innerHTML=tiles([['といた問題',n+'問'],['できるようになった',G.can.length+'問'],['最高連続正解',G.maxc+'問'],['コイン'+(k==='s'&&w===1&&S.lv?`（レベル${S.lv}に勝って ${x1(1+S.lv/10)}倍）`:''),'＋'+cn+'まい'],...(k==='c'?[['みんなで といた',n+(G.others||[]).reduce((a,o)=>a+o.n,0)+'問']]:[])]);
  $('rgw').innerHTML=nb+grew();$('rxp').textContent=`けいけんち ＋${gx}`;$('rxb').style.width=xpPct()+'%';const nx=nextUnlock();$('rxn').textContent=nx?`つぎのなかままで あと${nx.xp-XP}`:'なかまが ぜんぶ そろいました';
  $('unl').hidden=!nw.length;if(nw.length){$('unl').innerHTML=`<canvas width="260" height="260" style="width:130px;height:130px"></canvas><br>「${esc(nw[nw.length-1].n)}」が なかまになった！${nw.length>1?`（ほか${nw.length-1}体）`:''}`;thumb($('unl').firstChild,nw[nw.length-1]);setTimeout(SE.up,900)}
  $('rsent').textContent='';
