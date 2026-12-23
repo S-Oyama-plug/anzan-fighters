@@ -14,12 +14,12 @@
  *   記録 … 届いた記録
  *   プレイ時間 … 届いたプレイ時間（秒）
  *   引っこし … パスキーと、あずかっているデータ。手で書きかえないでください
- *   設定 … 先生用コード（B1）、学級コードの期間（B3）
+ *   設定 … 先生用コード（B1）、学級コードの期間（B3）、初級・中級・上級の単元（B5〜B7。先生用の画面で変えます）
  * 前の版の「授業」「算数」「ボス戦」シートは使いません。中身はそのまま残ります。
  */
 
 /** この受け取り口の版。変えたら数を上げて、新しいバージョンでデプロイし直す */
-const VERSION = 7;
+const VERSION = 8;
 
 const SH_CONF = '設定', SH_CODE = '記録コード', SH_REC = '記録';
 const C_HEAD = ['記録コード', '作成日時', 'メモ', '期限'];
@@ -61,6 +61,8 @@ function doPost(e) {
       case 'pkc': return out_(pkc_(q));
       case 'pkg': return out_(pkg_(q));
       case 'chk': { const u = codeOk_(q.k); return out_(u ? { ok: true, u: u } : badCode_()); }
+      case 'cfg': return out_({ ok: true, c: cfg_(), v: VERSION });
+      case 'scf': return out_(teacher_(q, scf_));
       case 'cmk': return out_(teacher_(q, cmk_));
       case 'list': return out_(teacher_(q, list_));
       default: return out_({ ok: false, err: 'bad', v: VERSION });
@@ -151,9 +153,27 @@ function cmk_(q) {
 /* ---------- 記録 ---------- */
 
 const PLAY = { s: 'ひとりで', v: '対戦', c: '協力' }, WIN = ['負け', '勝ち', 'ひきわけ'];
+/* 初級・中級・上級で出す単元。'b2:2,b4:3' のように「単元:出す量」を並べる。まだ決めていなければ null（ゲームの最初の設定になる） */
+function okCfg_(c) { return Array.isArray(c) && c.length === 3 && c.every(function (s) { return typeof s === 'string' && s.length <= 400 && /^[a-z]\d{1,2}:[1-3](,[a-z]\d{1,2}:[1-3])*$/.test(s); }); }
+function cfg_() {
+  const hit = cache_().get('CFG');
+  if (hit) return JSON.parse(hit);
+  const s = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH_CONF), v = s ? s.getRange('B5:B7').getValues().map(function (x) { return String(x[0]); }) : null, c = okCfg_(v) ? v : null;
+  cache_().put('CFG', JSON.stringify(c), 21600);
+  return c;
+}
+function scf_(q) {
+  if (!okCfg_(q.c)) return { ok: false, err: 'bad' };
+  return locked_(function () {
+    SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH_CONF).getRange('A5:B7').setValues([['初級の単元', q.c[0]], ['中級の単元', q.c[1]], ['上級の単元', q.c[2]]]);
+    cache_().put('CFG', JSON.stringify(q.c), 21600);
+    return { ok: true };
+  });
+}
+
 function valid_(r) {
   return r && typeof r === 'object' && /^[0-9a-z]{6,24}$/.test(r.i) && int_(r.b, 1, 45) && int_(r.t, 1.5e9, 4e9) && PLAY[r.m] &&
-    typeof r.u === 'string' && /^[1-6]年[ぁ-んァ-ヶー一-龠・（）□]{0,30}$/.test(r.u) && int_(r.w, 0, 2) && int_(r.n, 0, 500) && int_(r.o, 0, 500) &&
+    typeof r.u === 'string' && /^([1-6]年|初級|中級|上級)[ぁ-んァ-ヶー一-龠・（）□]{0,30}$/.test(r.u) && int_(r.w, 0, 2) && int_(r.n, 0, 500) && int_(r.o, 0, 500) &&
     int_(r.x, 0, 999) && int_(r.c, 0, 500) && typeof r.av === 'number' && r.av >= 0 && r.av <= 999;
 }
 function send_(q) {

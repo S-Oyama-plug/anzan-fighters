@@ -7,12 +7,9 @@ const today=()=>{const d=new Date();return`${d.getFullYear()}-${d.getMonth()+1}-
 const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 
 /* ===== 保存しているもの ===== */
-const S=Object.assign({g:[2],md:'k',am:0,lv:0,mode:'pad',ch:0,snd:true,play:'s',tl:180,bl:2},store.get('set',{}));
+const S=Object.assign({k:0,lv:0,mode:'pad',ch:0,snd:true,play:'s',tl:180,bl:2},store.get('set',{}));
 if(!S.v2){S.v2=1;S.lv=0}
-if(!PLAN[S.md])S.md='k';S.am=S.am?1:0;S.g=[clamp(+(S.g||[])[0]||2,1,6)];if(!['s','v','c'].includes(S.play))S.play='s';
-/** 選んだ学年にないモードのときは、基礎計算にもどす */
-function fixMd(){if(S.g[0]>=3&&!PLAN[S.md][S.g[0]])S.md='k'}
-fixMd();
+if(!LN[S.k])S.k=0;if(!LN[S.rq])S.rq=S.k;for(const k of['g','md','am'])delete S[k];if(!['s','v','c'].includes(S.play))S.play='s';
 let XP=store.get('xp',0),COIN=store.get('coin',30);
 const WO=store.get('wz',{a0:{s:1,c:0},h0:{s:1,c:0}}),CO=store.get('cos',{});
 let EQ=store.get('eq',['a0','h0']),WEAR=store.get('wear',{});
@@ -20,10 +17,12 @@ const save=()=>{store.set('set',S);store.set('xp',XP);store.set('coin',COIN);sto
 const wz=id=>WZ.find(w=>w.id===id),wear=()=>Object.values(WEAR).filter(id=>CO[id]).map(id=>({id,s:CO[id].s}));
 const unlocked=i=>XP>=CH[i].xp,rankOf=x=>Math.floor(Math.sqrt(x/40))+1,nextUnlock=()=>CH.find(c=>c.xp>XP);
 const xpPct=()=>{const nx=nextUnlock(),p=[...CH].reverse().find(c=>c.xp<=XP).xp;return nx?100*(XP-p)/(nx.xp-p):100};
-/* QS：友達との部屋で決めた問題。ないときは、自分がホームで選んだ問題 */
-let QS=null;const own=()=>({g:S.g[0],md:S.md,am:S.am}),cur=()=>QS||own(),nameOf=q=>modeName(q.g,q.md,q.am);
-const active=()=>{const q=cur();return planOf(q.g,q.md,q.am)},selKey=()=>S.g[0]<3?'g'+S.g[0]:`m${S.md}${S.g[0]}${S.md==='k'&&S.g[0]===3?'r'+S.am:''}`;
-const setName=()=>nameOf(cur());
+/* CFG：初級・中級・上級の単元。先生用の画面で決めたもの（前に読みこんだ分を端末に残しておく）。なければ最初の設定 */
+let CFG=store.get('cfg',null);if(!okCfg(CFG))CFG=DEF;
+/* QS：友達との部屋で決めたレベル。ないときは、自分がホームで選んだレベル */
+let QS=null;const cur=()=>QS??S.k,units=()=>readUnits(CFG[cur()]),active=()=>units().map(x=>x.u),selKey=()=>'L'+S.k,setName=()=>LN[cur()];
+/** 出す量に合わせて、くじを引く */
+function pickW(l){let r=Math.random()*l.reduce((a,x)=>a+WT[x.w],0);for(const x of l)if((r-=WT[x.w])<0)return x.u;return l[l.length-1].u}
 
 /* ===== その子に合わせる =====
  * SK：単元ごとの段階（0〜3）。1回で解けた問題が2問続くと上がり、ヒントやまちがいがあると下がる
@@ -40,10 +39,8 @@ function hardness(u,q){const n=nums(q),[a,b]=n;let h=n.reduce((s,x)=>s+x,0);
  if(u.id==='b4'||u.id==='c1'){const x=u.id==='b4'?a:b,y=u.id==='b4'?b:a/b;h=x+y+([2,5].includes(x)?-6:0)}
  return h}
 function makeQ(u){const l=[];for(let i=0;i<9;i++){const q=u.f();q.h=hardness(u,q);l.push(q)}l.sort((a,b)=>a.h-b.h);const[x,y]=[[0,2],[1,4],[0,8],[4,8]][skOf(u.id).s];return l[R(x,y)]}
-/** 1・2年のおまかせ：やさしい単元2つから始め、できるようになったら次の単元を加える */
-function opened(a){let k=2;while(k<a.length&&a.slice(0,k).every(u=>{const n=skOf(u.id).h.length;return n>=3&&rateOf(u.id)>=.65||n>=10}))k++;return a.slice(0,k)}
 /** まちがいのすぐあとは、その子が得意な単元から出す */
-function pickUnit(){let a=active();if(cur().g<3)a=opened(a);if(a.length<2||!G.soft)return pick(a);G.soft=0;return pick([...a].sort((x,y)=>rateOf(y.id)-rateOf(x.id)).slice(0,Math.ceil(a.length/3)))}
+function pickUnit(){const l=units();if(l.length<2||!G.soft)return pickW(l);G.soft=0;return pickW([...l].sort((x,y)=>rateOf(y.u.id)-rateOf(x.u.id)).slice(0,Math.ceil(l.length/3)))}
 function learned(u,clean,t){const k=skOf(u.id);k.h=[...k.h,clean?1:0].slice(-10);if(clean){if(++k.c>=2&&k.s<3){k.s++;k.c=0;G.up.set(u.id,(G.up.get(u.id)||0)+1)}}else{k.c=0;if(k.s>0){k.s--;G.up.set(u.id,(G.up.get(u.id)||0)-1)}}
  store.set('sk',SK);if(t<90){PACES=[...PACES,Math.round(t/u.d*10)/10].slice(-11);store.set('pace',PACES)}}
 
@@ -68,7 +65,7 @@ const SE={hit(){tone(900,.12,'sawtooth',200);tone(120,.3,'triangle',50,.2,.06)},
 
 /* ===== 画面の切りかえ ===== */
 const SHEETS=['sset','skill','gacha','zoo','log','opt','cls','qr','room','tea'],PAGES=['home','lob','res'];
-function page(id){for(const i of PAGES)$(i).hidden=i!==id;for(const i of SHEETS)$(i).hidden=true;$('stop').hidden=true;if(id==='home'){QS=null;drawHome()}}
+function page(id){for(const i of PAGES)$(i).hidden=i!==id;for(const i of SHEETS)$(i).hidden=true;$('stop').hidden=true;if(id==='home'){QS=null;loadCfg();drawHome()}}
 function sheet(id){for(const i of SHEETS)$(i).hidden=i!==id;if(!id)drawHome()}
 document.addEventListener('click',e=>{if(e.target.closest('[data-x]')){if(location.hash)history.replaceState(null,'',location.pathname+location.search);sheet(null)}});
 const seg=(id,v)=>{for(const b of $(id).querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.v===String(v))};
@@ -89,11 +86,10 @@ $('eq0').onclick=()=>{SLOT=0;drawSkill();sheet('skill')};$('eq1').onclick=()=>{S
 $('g1').onclick=()=>openGacha('w');$('g2').onclick=()=>openGacha('c');$('zoob').onclick=()=>{drawZoo();sheet('zoo')};$('logb').onclick=()=>{drawLog();sheet('log')};
 $('go').onclick=()=>S.play==='s'?startSolo():openRoom();
 
-function drawSet(){$('gr').innerHTML=GN.map((n,i)=>`<button data-v="${i+1}" style="flex:1 1 70px">${n}</button>`).join('');seg('gr',S.g[0]);
- $('mdbox').hidden=S.g[0]<3;$('ambox').hidden=!(S.g[0]===3&&S.md==='k');$('md').innerHTML=MD.filter(([k])=>S.g[0]<3||PLAN[k][S.g[0]]).map(([k,n])=>`<button data-v="${k}">${n}</button>`).join('');seg('md',S.md);seg('am',S.am);seg('mo',S.mode);
- $('unote').innerHTML=(S.g[0]<3?'きみに合わせて、自動で問題をえらびます。<br>':'出る問題：')+active().map(u=>`${esc(u.n)}（${html(u.ex)}）`).join('、');
+function drawSet(){$('kk').innerHTML=LN.map((n,i)=>`<button data-v="${i}">${n}</button>`).join('');seg('kk',S.k);seg('mo',S.mode);
+ $('unote').innerHTML='出る問題：'+active().map(u=>`${esc(u.n)}（${html(u.ex)}）`).join('、');
  $('lvbox').hidden=S.play!=='s';$('lv0').setAttribute('aria-pressed',S.lv===0);$('lvs').innerHTML=Array.from({length:10},(_,i)=>`<button data-v="${i+1}" style="flex:1 1 44px;padding:4px">${i+1}</button>`).join('');seg('lvs',S.lv)}
-onSeg('gr',v=>{S.g=[+v];fixMd();drawSet()});onSeg('md',v=>{S.md=v;drawSet()});onSeg('am',v=>{S.am=+v;drawSet()});onSeg('mo',v=>{S.mode=v;drawSet()});onSeg('lvs',v=>{S.lv=+v;drawSet()});$('lv0').onclick=()=>{S.lv=0;drawSet()};
+onSeg('kk',v=>{S.k=+v;drawSet()});onSeg('mo',v=>{S.mode=v;drawSet()});onSeg('lvs',v=>{S.lv=+v;drawSet()});$('lv0').onclick=()=>{S.lv=0;drawSet()};
 
 /* ===== 必殺技・ガチャ・着せかえ ===== */
 let SLOT=0;
@@ -153,7 +149,7 @@ function drawRec(msg=''){const r=recOn(),o=store.get('rec',null),ls=store.get('s
 /** たまっている記録を200試合ずつ送る。学級全員が一度に押すとこみ合うので、だめなときは少し待って送り直す */
 async function sendAll(){const rc=recOn();if(sending||!rc||!LOG.length&&ptLeft()<1)return;sending=true;ptCut();let done=0,sec=0,miss=0,msg='';drawRec('送っています…');
  const say=t=>{if($('rcm'))$('rcm').textContent=t};
- while(LOG.length||PTQ.length){const b=LOG.slice(0,200),p=PTQ.slice(0,200);let r=null;try{r=await api({a:'send',k:rc.k,r:b.map(x=>({...x,b:rc.b})),p:p.map(x=>({...x,b:rc.b}))},45000)}catch(e){if(e==='noep'){msg=errText(e);break}}
+ while(LOG.length||PTQ.length){const b=LOG.slice(0,200),p=PTQ.slice(0,200);let r=null;try{r=await api({a:'send',k:rc.k,r:b.map(x=>({...x,u:cfgOk||!LN.includes(x.u)?x.u:'5年・'+x.u,b:rc.b})),p:p.map(x=>({...x,b:rc.b}))},45000)}catch(e){if(e==='noep'){msg=errText(e);break}}
   if(r&&r.ok){const ids=new Set(r.ids),pids=new Set(r.pids||[]),n=LOG.length+PTQ.length;done+=b.filter(x=>ids.has(x.i)).length;sec+=p.reduce((a,x)=>a+(pids.has(x.i)?x.s:0),0);LOG=LOG.filter(x=>!ids.has(x.i));PTQ=PTQ.filter(x=>!pids.has(x.i));store.set('log',LOG);store.set('ptq',PTQ);miss=0;
    if(n===LOG.length+PTQ.length){msg=r.pids?errText('net'):'プレイ時間は、先生の受け取り口が新しくなると送れます。';break}say(`送っています… ${done}試合`);continue}
   if(r&&r.err==='code'){store.set('rec',{...rc,u:0});break}
@@ -178,7 +174,7 @@ $('mki').oninput=()=>{mvSure=false};
 /* ===== 先生用 ===== */
 let TR={cur:null,cs:[],k:'',r:[],p:[]},PER=store.get('per','m'),sure=false;
 $('teb').onclick=()=>openTea();
-function openTea(){$('tk').value=store.get('tkey','');sure=fullSure=false;sheet('tea');drawTea();if($('tk').value)tload('')}
+function openTea(){$('tk').value=store.get('tkey','');sure=fullSure=false;ED=null;EL=S.k;sheet('tea');drawTea();if($('tk').value)tload('')}
 const tkey=()=>{const k=$('tk').value.trim();if(!k)$('tmsg').textContent='先生用コードを入れてください。';return k};
 async function tcall(q,done){const t=tkey();if(!t)return;$('tmsg').textContent='読みこんでいます…';try{const r=await api({...q,t});if(!r.ok||!r.cur){$('tmsg').textContent=errText(r.ok?'bad':r.err);return}store.set('tkey',t);TR=r;PER=r.cur.per;store.set('per',PER);$('tmsg').textContent=done(r);drawTea()}catch(e){$('tmsg').textContent=errText(e)}}
 const tload=k=>tcall({a:'list',k:k||''},r=>r.r.length||(r.p||[]).length?`${new Set([...r.r,...r.p||[]].map(x=>x.b)).size}人から、${r.r.length}試合の記録が届いています。`:'このコードの期間には、まだ記録が届いていません。');
@@ -188,11 +184,22 @@ onSeg('tper',v=>{PER=v;seg('tper',v)});
 $('tm').onclick=async()=>{if(TR.cur&&!sure){sure=true;$('tm').textContent='もう一度おすと、いまのコードは使えなくなります';return}sure=false;$('tm').disabled=true;await tcall({a:'cmk',per:PER},()=>'新しい学級コードにしました。児童に伝えてください。');$('tm').disabled=false;drawTea()};
 function tsum(){const m=new Map();for(const r of TR.r){if(!m.has(r.b))m.set(r.b,[]);m.get(r.b).push(r)}const P=TR.p||[],wk=new Set(week().map(dkey)),mi=l=>Math.round(l.reduce((s,x)=>s+x.s,0)/60);for(const p of P)if(!m.has(p.b))m.set(p.b,[]);const sum=(a,k)=>a.reduce((s,x)=>s+x[k],0);
  return[...m].sort((a,b)=>a[0]-b[0]).map(([b,a])=>{const o=sum(a,'o'),x=sum(a,'x'),t=a.filter(y=>y.o>0),q=P.filter(y=>y.b===b),at=Math.max(...[...a,...q].map(y=>y.at||0));return[b,mi(q),mi(q.filter(y=>wk.has(y.d))),a.length,sum(a,'n'),o,o+x?Math.round(100*o/(o+x))+'%':'-',sum(a,'c'),t.length?(t.reduce((s,y)=>s+y.av*y.o,0)/sum(t,'o')).toFixed(1):'-',at?md(at*1000):'-',[...new Set(a.map(y=>y.u))].join('、')]})}
+/* 初級・中級・上級の単元。受け取り口に置いてあるものを、ゲームを開いたときに読みこむ。cfgOk：受け取り口が版8以上（前の版は「初級」という名前の記録を受けとれない） */
+let cfgOk=false,cfgAt=0,ED=null,EL=0;
+async function loadCfg(){if(!EP||Date.now()-cfgAt<6e5)return;cfgAt=Date.now();try{const r=await api({a:'cfg'},20000);if(!r.ok)return;cfgOk=true;const c=okCfg(r.c)?r.c:DEF;store.set('cfg',okCfg(r.c)?c:null);if(G)return;CFG=c;if(!$('sset').hidden)drawSet();if(!$('tea').hidden&&!ED)drawUnits()}catch{cfgAt=0}}
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function drawUnits(){const c=ED||CFG,m=new Map(readUnits(c[EL]).map(x=>[x.u.id,x.w])),all=[...m.values()].reduce((a,w)=>a+WT[w],0);$('ukk').innerHTML=LN.map((n,i)=>`<button data-v="${i}">${n}</button>`).join('');seg('ukk',EL);
+ $('ul').innerHTML=GN.map((n,g)=>`<h3>${n}</h3>`+U.filter(u=>u.g===g+1).map(u=>{const w=m.get(u.id)||0;return`<label class="ur${w?'':' z'}"><span>${esc(u.n)}<small>${html(u.ex)}</small></span><em>${w?Math.round(100*WT[w]/all)+'%':''}</em><select data-u="${u.id}">${WN.map((t,i)=>`<option value="${i}"${i===w?' selected':''}>${t}</option>`).join('')}</select></label>`}).join('')).join('');
+ const ch=ED&&!same(ED,CFG);$('usv').disabled=!TR.cur||!ch;$('uno').textContent=!TR.cur?'変えるには、先生用コードを入れて「読みこむ」をおします。':ch?'まだ保存していません。':''}
+$('ul').onchange=e=>{const s=e.target,id=s.dataset.u,c=[...(ED||CFG)],m=new Map(readUnits(c[EL]).map(x=>[x.u.id,x.w]));if(+s.value)m.set(id,+s.value);else m.delete(id);if(!m.size){drawUnits();$('uno').textContent='1つは出す単元を残してください。';return}
+ c[EL]=U.filter(u=>m.has(u.id)).map(u=>u.id+':'+m.get(u.id)).join(',');ED=c;drawUnits()};
+onSeg('ukk',v=>{EL=+v;drawUnits()});$('udf').onclick=()=>{const c=[...(ED||CFG)];c[EL]=DEF[EL];ED=c;drawUnits()};
+$('usv').onclick=async()=>{const t=tkey();if(!t||!ED)return;const c=ED;$('usv').disabled=true;$('uno').textContent='保存しています…';let m;try{const r=await api({a:'scf',t,c},45000);if(r.ok){CFG=c;ED=null;store.set('cfg',c);m='保存しました。児童の端末は、次にゲームを開いたときに変わります。'}else m=errText(r.err)}catch(e){m=errText(e)}drawUnits();$('uno').textContent=m};
 const TH=['番号','プレイ時間（分）','今週（分）','試合','といた問題','自分でできた','正答率','できるようになった','平均の時間（秒）','最後に送った日','問題'];
 /* 見本や動作確認のために、この端末を全部そろったデータにする。先生用コードが通ったあとだけおせる。記録と、問題の難しさ・最速などの成績は変えない */
 let fullSure=false;$('tf').onclick=()=>{if(!TR.cur)return;if(!fullSure){fullSure=true;$('tf').textContent='もう一度おすと、この端末のデータが変わります（元に戻せません）';return}fullSure=false;
  XP=Math.max(XP,...CH.map(c=>c.xp));COIN=Math.max(COIN,9999);for(const w of WZ)WO[w.id]={s:3,c:0};for(const c of COS)CO[c.id]={s:3,c:0};save();drawHome();drawTea();$('tmsg').textContent='全部そろったデータにしました。「他の端末で開く」でパスキーを作ると、別の端末にもうつせます。'};
-function drawTea(){const c=TR.cur;$('tf').disabled=!c;if(!fullSure)$('tf').textContent='この端末を全部そろったデータにする';$('tc').textContent=c?c.k:'';$('tu').textContent=c?`${md(c.u*1000)}まで使えます。期間が終わると、この画面を開いたときに新しいコードに変わります。`:'先生用コードを入れて「読みこむ」をおすと、いまの学級コードが出ます。';seg('tper',PER);if(!sure)$('tm').textContent='新しい学級コードにする';
+function drawTea(){const c=TR.cur;drawUnits();$('tf').disabled=!c;if(!fullSure)$('tf').textContent='この端末を全部そろったデータにする';$('tc').textContent=c?c.k:'';$('tu').textContent=c?`${md(c.u*1000)}まで使えます。期間が終わると、この画面を開いたときに新しいコードに変わります。`:'先生用コードを入れて「読みこむ」をおすと、いまの学級コードが出ます。';seg('tper',PER);if(!sure)$('tm').textContent='新しい学級コードにする';
  $('ts').innerHTML=TR.cs.map(x=>`<option value="${esc(x.k)}"${x.k===TR.k?' selected':''}>${md(x.t*1000)}〜${md(x.u*1000)}（${esc(x.k)}）</option>`).join('')||'<option value="">--</option>';
  const l=tsum();$('tt').innerHTML=l.length?`<tr>${TH.map(h=>`<th>${h}</th>`).join('')}</tr>`+l.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join(''):'';$('tcsv').disabled=!l.length}
 $('tcsv').onclick=async()=>{try{await navigator.clipboard.writeText([TH,...tsum()].map(r=>r.join(',')).join('\r\n'));$('tmsg').textContent='コピーしました。'}catch{$('tmsg').textContent='コピーできませんでした。'}};
@@ -222,7 +229,7 @@ addEventListener('keydown',e=>{if(!G||e.ctrlKey||e.metaKey||e.altKey)return;if(e
  *   友達と … いつもの速さで解けば、だれでも1分に約55になるように、1問ごとの強さを決める */
 /* 1問が長い子は、はじめの1発が出るまでに時間がかかる。その分を LAG で足す */
 const RATE_MIN=55,LAG=.01;let LEFT=[];
-function newG(o){const a=active(),d=a.reduce((s,u)=>s+u.d,0)/a.length,net=o.kind!=='s',p=net?avgPace():pace();
+function newG(o){const a=units(),d=a.reduce((s,x)=>s+x.u.d*WT[x.w],0)/a.reduce((s,x)=>s+WT[x.w],0),net=o.kind!=='s',p=net?avgPace():pace();
  return{kind:'s',ph:'count',now:0,t0:0,cd:3.6,hp:100,max:100,ehp:100,emax:100,q:null,lock:0,combo:0,maxc:0,ok:0,seen:0,ng:0,times:[],last:'',up:new Map(),can:[],n:0,soft:0,gauge:0,
   redo:LEFT.splice(0).filter(x=>a.includes(x.u)).slice(0,3).map((x,i)=>({...x,at:2+i*3})),bf:null,wk:null,db:null,sw:[],fx:[],pace:p,u:net?clamp(RATE_MIN/60*(p*d+1),4,40):9,p:actor(CH[S.ch],wear()),c:actor(CH[0],[]),mates:[],...o}}
 const actor=(ch,cs)=>({ch,cs,a:-1,hit:0,kb:0,aura:0});
@@ -297,19 +304,16 @@ function endCheck(){if(G.kind==='s'){if(G.ehp<=0)finish(1);else if(G.hp<=0)finis
 let NET=null;const PID=store.get('pid',rid());store.set('pid',PID);
 const look=()=>({f:S.ch,c:wear()});
 /* 部屋の問題は1つの数にして、待ち合わせ中の「自分のようす」の hp の欄で伝える（待ち合わせ中は体力を使わないため）。
- * 1：それぞれが選んだ問題　それ以外：学年×100＋モードの番号×10＋あまり */
-const packQ=q=>q?q.g*100+MD.findIndex(x=>x[0]===q.md)*10+(q.am?1:0):1;
-function unpackQ(n){if(n===1)return{all:0};const g=Math.floor(n/100),m=MD[Math.floor(n/10)%10],am=n%10;if(!(g>=1&&g<=6)||!m||am>1||g>=3&&!PLAN[m[0]][g])return null;return{all:1,g,md:m[0],am}}
-const RQ=()=>S.rq;
-function drawRoomQ(){const q=RQ();seg('rsm',S.rsm);$('rqs').hidden=!S.rsm;$('rgr').innerHTML=GN.map((n,i)=>`<button data-v="${i+1}" style="flex:1 1 70px">${n}</button>`).join('');seg('rgr',q.g);
- $('rmdb').hidden=q.g<3;if(q.g>=3&&!PLAN[q.md][q.g])q.md='k';$('rmd').innerHTML=MD.filter(([k])=>q.g<3||PLAN[k][q.g]).map(([k,n])=>`<button data-v="${k}">${n}</button>`).join('');seg('rmd',q.md);$('ramb').hidden=!(q.g===3&&q.md==='k');seg('ram',q.am)}
-onSeg('rsm',v=>{S.rsm=+v;drawRoomQ()});onSeg('rgr',v=>{RQ().g=+v;drawRoomQ()});onSeg('rmd',v=>{RQ().md=v;drawRoomQ()});onSeg('ram',v=>{RQ().am=+v;drawRoomQ()});
+ * 1：それぞれが選んだ問題　2〜4：みんな初級・中級・上級 */
+const packQ=k=>k===null?1:k+2,unpackQ=n=>n===1?{all:0}:LN[n-2]?{all:1,k:n-2}:null;
+function drawRoomQ(){seg('rsm',S.rsm);$('rqs').hidden=!S.rsm;$('rkk').innerHTML=LN.map((n,i)=>`<button data-v="${i}">${n}</button>`).join('');seg('rkk',S.rq)}
+onSeg('rsm',v=>{S.rsm=+v;drawRoomQ()});onSeg('rkk',v=>{S.rq=+v;drawRoomQ()});
 /** 待ち合わせの画面に出す、時間・ボス・問題の説明 */
-function lobInfo(){const q=NET.q&&unpackQ(NET.q);$('ls').textContent=`${NET.tl/60}分${NET.m==='c'?'・ボスは'+['よわい','ふつう','つよい'][NET.bl-1]:''}　`+(!q?'問題を確かめています…':q.all?`みんなの問題：${nameOf(q)}`:`自分の問題：${nameOf(own())}`)}
-function openRoom(){if(S.rsm===undefined)S.rsm=1;if(!S.rq)S.rq=own();drawRoomQ();$('rmt').textContent=S.play==='v'?'対戦（1対1）':'協力（2〜6人）';$('rbl').hidden=S.play!=='c';seg('rtl',S.tl);seg('rbl',S.bl);$('rmsg').textContent=EP?'':ERR.noep;$('rk').value='';sheet('room')}
+function lobInfo(){const q=NET.q&&unpackQ(NET.q);$('ls').textContent=`${NET.tl/60}分${NET.m==='c'?'・ボスは'+['よわい','ふつう','つよい'][NET.bl-1]:''}　`+(!q?'問題を確かめています…':q.all?`みんなの問題：${LN[q.k]}`:`自分の問題：${LN[S.k]}`)}
+function openRoom(){if(S.rsm===undefined)S.rsm=1;drawRoomQ();$('rmt').textContent=S.play==='v'?'対戦（1対1）':'協力（2〜6人）';$('rbl').hidden=S.play!=='c';seg('rtl',S.tl);seg('rbl',S.bl);$('rmsg').textContent=EP?'':ERR.noep;$('rk').value='';sheet('room')}
 onSeg('rtl',v=>{S.tl=+v;seg('rtl',v)});onSeg('rbl',v=>{S.bl=+v;seg('rbl',v)});
 async function enter(q,b,qn){b.disabled=true;$('rmsg').textContent='つないでいます…';try{const r=await api({...q,p:PID,l:look()});if(r.ok){NET={k:r.k,m:r.m,tl:r.tl,bl:r.bl,g:r.g,r:null,q:qn||0};lobby()}else $('rmsg').textContent=errText(r.err)}catch(e){$('rmsg').textContent=errText(e)}b.disabled=false}
-$('rmk').onclick=()=>enter({a:'rmk',m:S.play,tl:S.tl,bl:S.bl},$('rmk'),packQ(S.rsm?RQ():null));
+$('rmk').onclick=()=>enter({a:'rmk',m:S.play,tl:S.tl,bl:S.bl},$('rmk'),packQ(S.rsm?S.rq:null));
 $('rjn').onclick=()=>{const k=$('rk').value.trim();if(!/^\d{4}$/.test(k)){$('rmsg').textContent='4けたのコードを入れてください。';return}enter({a:'rjn',k},$('rjn'))};
 function lobby(){G=null;QS=null;hideBattle();page('lob');$('lt').textContent=NET.m==='v'?'対戦の部屋':'協力の部屋';$('lk').textContent=NET.k;lobInfo();$('lpl').innerHTML='';$('lgo').hidden=true;$('lw').textContent='';poll()}
 $('lq').onclick=()=>{const k=NET&&NET.k;stopNet();if(k)api({a:'rlv',k,p:PID}).catch(()=>{});page('home')};
@@ -338,7 +342,7 @@ function onNet(r,rt){NET.r=r;
   else if(G.fin&&!n.over&&(others.every(o=>o.fin||o.gone)||performance.now()>n.dead)){n.over=1;G.fin=2;finish(0)}}}
 /** 相手（ボス）の残りの体力。まだ届いていない自分のこうげきも引いて見せる */
 function netHp(){const os=G.others||[];if(G.kind==='v'){const o=os[0];G.ehp=o&&o.hp>=0?o.hp-(G.td-o.got):G.emax-G.td}else G.ehp=G.emax-G.td-os.reduce((a,o)=>a+o.td,0)}
-function startNet(r,rt){const rq=NET.q&&unpackQ(NET.q);QS=rq&&rq.all?{g:rq.g,md:rq.md,am:rq.am}:null;const me=r.pl[r.i],os=r.pl.filter((_,i)=>i!==r.i),m=NET.tl/60;
+function startNet(r,rt){const rq=NET.q&&unpackQ(NET.q);QS=rq&&rq.all?rq.k:null;const me=r.pl[r.i],os=r.pl.filter((_,i)=>i!==r.i),m=NET.tl/60;
  G=newG({kind:NET.m,td:0,got:0,sk:0,osk:0,fin:0,others:os,net:{g:r.g,i:r.i}});ALOG.log('anzan-fighters',NET.m==='v'?'対戦':'協力',setName());G.p=actor(CH[S.ch],wear());
  if(NET.m==='v'){G.max=G.hp=G.emax=G.ehp=Math.round(40*m);G.c=actor(CH[os[0].f]||CH[0],os[0].c)}
  else{G.emax=G.ehp=Math.round([42,50,58][NET.bl-1]*m*r.pl.length);G.c=actor(BOSS,[]);G.mates=os.map(o=>actor(CH[o.f]||CH[0],o.c));G.bat=14}
