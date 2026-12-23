@@ -234,16 +234,21 @@ const say=(t,s=1)=>{$('msg').innerHTML=t;G.mt=s};
 function nextQ(){G.n++;const i=G.redo.findIndex(x=>x.at<=G.n);let q,unit;
  if(i>=0){const x=G.redo.splice(i,1)[0];q=x.q;unit=x.u;q.redo=(q.redo||0)+1}
  else{unit=pickUnit();q=makeQ(unit);if(q.q===G.last)q=makeQ(unit)}
- q.d=unit.d;q.u=unit;q.help=0;G.last=q.q;G.q=q;buf='';drawAns();$('ans').className='';$('hintb').disabled=false;$('hintb').textContent='ヒントを見る';drawCard();
+ q.d=unit.d;q.u=unit;q.help=0;q.due=0;G.last=q.q;G.q=q;buf='';drawAns();$('ans').className='';$('hintb').disabled=false;$('hintb').textContent='ヒントを見る';drawCard();
  if(S.mode==='ch')$('cho').innerHTML=choicesFor(q).map(s=>`<button data-v="${esc(s)}">${html(s)}</button>`).join('');
  G.ph='q';G.qt=G.now;if(G.kind==='s')planCpu(1)}
 function drawCard(){const c=$('card'),q=G.q,sho=q.help>=2;c.className=q.word?'word':'';
  c.innerHTML=(q.redo?'<span class="tag">もう一度チャレンジ！</span>':'')+html(q.q)+(q.word?(sho?'　':''):'<span style="opacity:.55">＝</span>')+(sho?`<span style="color:var(--red)">${html(txt(q.a))}</span>`:'')+
   (q.help?`<span class="hint">${html(HINT[q.u.id](q))}${sho?`<br>答えは ${html(txt(q.a))}。${S.mode==='ch'?'えらんで':'入れて'} こうげき！`:''}</span>`:'');c.hidden=false}
+/** 答えを見られるようになるまでの秒数（問題が出てから）。すぐに答えを見て入れるほうが速くならないようにする */
+const SEE=7;
+const seeIn=()=>Math.ceil(G.qt+SEE-G.now);
+/** ヒントのボタンの文字を合わせる。7秒より前に2回目のまちがいをしたとき（due）は、7秒たったら答えを出す */
+function hintTick(){const q=G.q;if(q.help!==1)return;const n=seeIn(),b=$('hintb'),t=n>0?`答えを見られるまで あと${n}秒`:'答えを見て いっしょにとく';if(n<=0&&q.due)return helpUp();b.disabled=n>0;if(b.textContent!==t)b.textContent=t}
 /** ヒントを1段進める。1：考え方　2：答えも見せて、いっしょに解く */
-function helpUp(){const q=G.q;if(q.help>=2)return;q.help++;G.soft=1;drawCard();
- if(q.help>=2){$('hintb').disabled=true;if(S.mode==='ch')for(const b of $('cho').children)if(judge(q.a,b.dataset.v)!=='ok'){b.disabled=true;b.classList.add('off')}}else $('hintb').textContent='答えを見て いっしょにとく';
- if(G.kind==='s')G.cpu.at=Math.max(G.cpu.at,G.now+(S.lv?4:pace()*q.d*1.5+3))}
+function helpUp(){const q=G.q;if(q.help>=2)return;if(q.help===1&&seeIn()>0){q.due=1;return}q.help++;G.soft=1;drawCard();
+ if(q.help>=2){$('hintb').disabled=true;$('hintb').textContent='答えを見て いっしょにとく';if(S.mode==='ch')for(const b of $('cho').children)if(judge(q.a,b.dataset.v)!=='ok'){b.disabled=true;b.classList.add('off')}}else hintTick();
+ if(G.kind==='s')G.cpu.at=Math.max(G.cpu.at,q.help<2?G.qt+SEE+2:0,G.now+(S.lv?4:pace()*q.d*1.5+3))}
 $('hintb').onclick=()=>{if(live())helpUp();$('hintb').blur()};
 /** できなかった問題は、3問あとにもう一度出す（2回まで） */
 function redoLater(){const q=G.q;if((q.redo||0)<2&&!G.redo.some(x=>x.q===q))G.redo.push({q,u:q.u,at:G.n+3})}
@@ -394,7 +399,7 @@ function tick(dt){G.now+=dt;if(G.mt>0&&(G.mt-=dt)<=0&&G.ph!=='count')$('msg').te
  if(G.ph==='count'){G.cd-=dt;const c=Math.ceil(G.cd-.6),m=G.cd>.6?(c>3?'もうすぐ！':String(c)):'ファイト！';if($('msg').textContent!==m){$('msg').textContent=m;m==='ファイト！'?SE.go():SE.count()}if(G.cd<=0){G.t0=G.now;G.mt=.5;nextQ()}}
  else if(G.ph==='next'&&G.now>=G.nx){if(G.kind==='s'&&G.ehp<=0)finish(1);else nextQ()}
  if(G.ph==='q'&&dt)ptTick(dt);
- if(G.ph==='q'){if($('ans').className&&G.lock<=G.now)$('ans').className='';if(G.kind==='s'&&G.now>=G.cpu.at)cpuTurn()}
+ if(G.ph==='q'){hintTick();if($('ans').className&&G.lock<=G.now)$('ans').className='';if(G.kind==='s'&&G.now>=G.cpu.at)cpuTurn()}
  if(G.ph!=='end'&&G.ph!=='count'){let s=G.now-G.t0;if(G.net){s=Math.max(0,G.left-s);if(s<=0)zero();
    if(G.kind==='c'&&G.ph!=='zero'&&(G.bat-=dt)<=0){G.bat=12+Math.random()*4;if(!G.tired){hurt(12);bars();endCheck()}}}$('clock').textContent=mmss(G.net?Math.ceil(s):s)}
  else if(G.ph==='count')$('clock').textContent=mmss(G.net?G.left:0);
