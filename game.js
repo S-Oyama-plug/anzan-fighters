@@ -72,7 +72,7 @@ const seg=(id,v)=>{for(const b of $(id).querySelectorAll('button'))b.setAttribut
 const onSeg=(id,f)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b){f(b.dataset.v);save()}});
 
 function drawHome(){save();
- $('rank').textContent='ランク '+rankOf(XP);const nx=nextUnlock();$('xpt').textContent=nx?`けいけんち ${XP}　つぎのなかままで あと${nx.xp-XP}`:`けいけんち ${XP}　なかまが ぜんぶ そろいました`;$('xpb').style.width=xpPct()+'%';
+ $('rank').textContent='ランク '+rankOf(XP);{const g=String(window.AF_GRADE||'');$('grd').hidden=!/^[1-6]$/.test(g);$('grd').textContent=g+'年生'}const nx=nextUnlock();$('xpt').textContent=nx?`けいけんち ${XP}　つぎのなかままで あと${nx.xp-XP}`:`けいけんち ${XP}　なかまが ぜんぶ そろいました`;$('xpb').style.width=xpPct()+'%';
  $('coin').innerHTML=`<i class="coin"></i>${COIN}`;
  [0,1].forEach(i=>{const w=wz(EQ[i]);$('eq'+i).style.cssText='padding:0;border:0;background:none';$('eq'+i).innerHTML=wzCard(w,WO[w.id].s)});
  $('ptm').innerHTML=`<span>プレイ時間</span> <span>今日 ${ptText(ptDay(new Date()))}</span> <span>今週 ${ptText(ptWeek())}</span>`;
