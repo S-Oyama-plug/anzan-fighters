@@ -69,6 +69,7 @@ h1{margin:0;white-space:nowrap;font-size:clamp(23px,4.4vw,50px);line-height:1.02
 table{border-collapse:collapse;width:100%;font-size:15px;background:#fff;color:var(--ink);border-radius:8px}th,td{padding:6px 8px;border-bottom:1px solid #d9d5e2;text-align:left;white-space:nowrap}.sc{overflow-x:auto}#ul{max-height:46vh;overflow:auto;margin:10px 0;padding-right:4px}#ul h3{margin:8px 0 2px;font-size:15px}.ur{display:flex;align-items:center;gap:8px;padding:4px 0;border-top:1px solid #ffffff22}.ur span{flex:1}.ur small{display:block;font-weight:400;opacity:.8}.ur em{font-style:normal;font-size:14px;min-width:2.6em;text-align:right}.ur select{width:8em}#kk button,#rkk button,#ukk button{flex:1 1 80px}.ur.z span{opacity:.55}
 #gm{display:grid;justify-items:center;gap:12px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}#gm>div{width:100%;max-width:190px;animation:po .4s cubic-bezier(.2,1.8,.5,1) both;font-size:14px;text-align:center}@keyframes po{from{transform:scale(0) rotate(-40deg)}}#gm canvas{width:100%;aspect-ratio:1;background:#fff;border-radius:12px;border:5px solid #b9c2d6}#gm .r1 canvas{border-color:var(--y)}#gm .r2 canvas{border-color:#ff5d8f;outline:4px solid #4fd2ff}#gm em{font-style:normal;color:var(--y);display:block}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.hnote{margin:6px auto 0;max-width:760px;width:100%;box-sizing:border-box;background:#17131fd9;color:#fff;border-radius:10px;padding:3px 12px;font-size:13px;font-weight:700;text-align:center;line-height:1.5}.hnote b{color:#ffe14a}
 </style></head><body>
 <div id="app"><div id="arena"><canvas id="cv" aria-hidden="true"></canvas>
 <div id="hud" hidden><div><span class="nm" id="pn"></span><div class="hp"><i id="php"></i><span id="pht"></span></div><div class="st" id="pst"></div></div>
@@ -83,7 +84,7 @@ table{border-collapse:collapse;width:100%;font-size:15px;background:#fff;color:v
 <div id="mid"><h1 class="t">あんざん<br><b>ファイターズ</b></h1><div></div><div id="low"><div id="who"></div><div id="ptm"></div></div></div>
 <div class="col"><button id="g1" style="background:#e0457f">必殺技ガチャ</button><button id="g2" style="background:#ff7a1a">コスチュームガチャ</button><button id="zoob" style="background:#3569e0">なかま・きせかえ</button><button id="logb">きろく</button></div>
 <div id="bot"><div id="modes"><button data-m="s" style="--c:#ff7a1a">ひとりで<small>コンピューターと勝負</small></button><button data-m="v" style="--c:#7a3fe0">対戦<small>友達と1対1</small></button><button data-m="c" style="--c:#2a9d4e">協力<small>みんなでボスをたおす</small></button></div>
-<div id="gob"><button id="setb"></button><button id="go" class="go"></button></div></div></main>
+<div id="gob"><button id="setb"></button><button id="go" class="go"></button></div><p class="hnote"><b>注意</b>　おうちの人に決められた時間を守って取り組みましょう。プレイ時間は記録されています。</p></div></main>
 
 <div id="sset" class="sh" hidden><div><div class="hd"><h2 class="t">問題をえらぶ</h2><button data-x>とじる</button></div><h3>モード</h3><div class="row" id="kk"></div>
 <p class="nt" id="unote"></p><div id="lvbox"><h3>コンピューターの強さ</h3><div class="row"><button id="lv0">じぶんに合わせる</button></div><div class="row" id="lvs" style="margin-top:8px"></div></div>
