@@ -47,6 +47,18 @@ function pickUnit(){let a=active();if(cur().g<3)a=opened(a);if(a.length<2||!G.so
 function learned(u,clean,t){const k=skOf(u.id);k.h=[...k.h,clean?1:0].slice(-10);if(clean){if(++k.c>=2&&k.s<3){k.s++;k.c=0;G.up.set(u.id,(G.up.get(u.id)||0)+1)}}else{k.c=0;if(k.s>0){k.s--;G.up.set(u.id,(G.up.get(u.id)||0)-1)}}
  store.set('sk',SK);if(t<90){PACES=[...PACES,Math.round(t/u.d*10)/10].slice(-11);store.set('pace',PACES)}}
 
+/* ===== プレイ時間 =====
+ * 問題が出ている間だけ数える。IDLE秒の間なにも操作しなければ、次に操作するまで止める。PT：{日付:秒} */
+const IDLE=30;let PT=store.get('pt',{}),ptAct=0,ptSave=0;
+const dkey=d=>`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
+/** 今週の月曜から日曜まで */
+const week=()=>{const n=new Date(),w=(n.getDay()+6)%7;return Array.from({length:7},(_,i)=>new Date(n.getFullYear(),n.getMonth(),n.getDate()-w+i))};
+const ptDay=d=>PT[dkey(d)]||0,ptWeek=()=>week().reduce((a,d)=>a+ptDay(d),0);
+const ptText=s=>{const m=Math.floor(s/60);return m>=60?`${Math.floor(m/60)}時間${m%60?m%60+'分':''}`:s>0&&!m?'1分未満':m+'分'};
+for(const t of['pointerdown','keydown'])addEventListener(t,()=>{ptAct=performance.now()},true);
+function ptTick(dt){if(document.hidden||dt>.5||performance.now()-ptAct>IDLE*1000)return;const k=today();PT[k]=(PT[k]||0)+dt;if((ptSave+=dt)>5)ptKeep()}
+function ptKeep(){ptSave=0;const old=Object.keys(PT).sort((a,b)=>new Date(a.replace(/-/g,'/'))-new Date(b.replace(/-/g,'/')));for(const k of old.slice(0,-60))delete PT[k];store.set('pt',PT)}
+
 /* ===== 音 ===== */
 let ac;function tone(f,d=.12,type='square',to=f,v=.06,at=0){if(!S.snd)return;try{ac=ac||new(window.AudioContext||webkitAudioContext)();if(ac.state==='suspended')ac.resume();const t=ac.currentTime+at,o=ac.createOscillator(),gn=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+d);gn.gain.setValueAtTime(v,t);gn.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(gn).connect(ac.destination);o.start(t);o.stop(t+d)}catch{}}
 const SE={hit(){tone(900,.12,'sawtooth',200);tone(120,.3,'triangle',50,.2,.06)},big(){tone(500,.4,'sawtooth',1500,.08);tone(90,.5,'triangle',40,.25,.15)},ng(){tone(220,.22,'square',140)},ouch(){tone(300,.3,'square',80,.07)},count(){tone(660,.1,'triangle')},go(){tone(990,.3,'triangle',1320,.1)},win(){[523,659,784,1047,784,1047].forEach((f,i)=>tone(f,.18,'triangle',f,.12,i*.14))},lose(){[392,494,587].forEach((f,i)=>tone(f,.25,'triangle',f,.1,i*.2))},key(){tone(700,.03,'square',700,.02)},full(){[784,988].forEach((f,i)=>tone(f,.12,'triangle',f,.09,i*.09))},up(){[784,988,1175,1568].forEach((f,i)=>tone(f,.16,'square',f,.06,i*.1))}};
@@ -63,6 +75,7 @@ function drawHome(){save();
  $('rank').textContent='ランク '+rankOf(XP);const nx=nextUnlock();$('xpt').textContent=nx?`けいけんち ${XP}　つぎのなかままで あと${nx.xp-XP}`:`けいけんち ${XP}　なかまが ぜんぶ そろいました`;$('xpb').style.width=xpPct()+'%';
  $('coin').innerHTML=`<i class="coin"></i>${COIN}`;
  [0,1].forEach(i=>{const w=wz(EQ[i]);$('eq'+i).style.cssText='padding:0;border:0;background:none';$('eq'+i).innerHTML=wzCard(w,WO[w.id].s)});
+ $('ptm').innerHTML=`<span>プレイ時間</span> <span>今日 ${ptText(ptDay(new Date()))}</span> <span>今週 ${ptText(ptWeek())}</span>`;
  $('who').textContent=CH[S.ch].n;for(const b of $('modes').children)b.setAttribute('aria-pressed',b.dataset.m===S.play);
  $('setb').innerHTML=esc(setName())+`<small>${S.play==='s'?(S.lv?'強さ レベル'+S.lv:'強さは じぶんに合わせる')+'・':''}おして変える</small>`;$('go').textContent=S.play==='s'?'バトル！':'部屋へ';
  const rc=recOn();$('recb').textContent=rc?`${rc.b}番${LOG.length?`（まだ送っていない ${LOG.length}）`:'で入っています'}`:'学級コードで入る'}
@@ -106,7 +119,9 @@ function drawZoo(){thumb($('zcv'),CH[S.ch],false,wear());$('ztab').innerHTML=[['
 $('ztab').onclick=e=>{const b=e.target.closest('button');if(b){ZT=b.dataset.v;drawZoo()}};
 $('zlist').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.c)S.ch=+b.dataset.c;else if(WEAR[ZT]===b.dataset.k)delete WEAR[ZT];else WEAR[ZT]=b.dataset.k;SE.full();save();drawZoo()};
 
-function drawLog(){const st=stats(),best=store.get('best',{}),wl=st.wl||{},k=selKey();$('tot').innerHTML=tiles([['といた問題',(st.q||0)+'問'],['できるようになった',(st.can||0)+'問'],['最高連続正解',(st.combo||0)+'問'],['ひとりで勝った',(st.w||0)+'回'],['対戦で勝った',(st.v||0)+'回'],['協力でたおした',(st.b||0)+'回']]);
+function drawLog(){const wk=week(),mx=Math.max(600,...wk.map(ptDay)),td=dkey(new Date());$('pts').innerHTML=tiles([['今日',ptText(ptDay(new Date()))],['今週（月曜から）',ptText(ptWeek())]]);
+ $('ptw').innerHTML=wk.map((d,i)=>`<div><span>${'月火水木金土日'[i]}${dkey(d)===td?'（今日）':''}</span><div class="bar"><i style="width:${100*ptDay(d)/mx}%"></i></div><span>${ptText(ptDay(d))}</span></div>`).join('');
+ const st=stats(),best=store.get('best',{}),wl=st.wl||{},k=selKey();$('tot').innerHTML=tiles([['といた問題',(st.q||0)+'問'],['できるようになった',(st.can||0)+'問'],['最高連続正解',(st.combo||0)+'問'],['ひとりで勝った',(st.w||0)+'回'],['対戦で勝った',(st.v||0)+'回'],['協力でたおした',(st.b||0)+'回']]);
  $('bt').innerHTML='<tr><th>コンピューターの強さ</th><th>最速勝利</th><th>勝った回数</th></tr>'+Array.from({length:10},(_,i)=>`<tr><td>レベル${i+1}</td><td>${best[k+'-'+(i+1)]?mmss(best[k+'-'+(i+1)]):'-'}</td><td>${wl[k+'-'+(i+1)]||0}回</td></tr>`).join('')}
 const stats=()=>({w:0,l:0,combo:0,top:0,wl:{},...store.get('stats',{})}),tiles=l=>l.map(([a,b])=>`<div>${a}<b>${b}</b></div>`).join('');
 
@@ -309,7 +324,7 @@ function grew(){const l=[],c=[...new Map(G.can.map(q=>[q.q,q])).values()];if(c.l
  const u=[...G.up].filter(x=>x[1]>0).map(x=>U.find(y=>y.id===x[0]).n);if(u.length)l.push(`「${u.slice(0,2).map(esc).join('」「')}」で、むずかしい数にも進みました！`);
  const n=G.ok+G.seen;if(!l.length)l.push(n?`${n}問 さいごまで解きました！`:'つぎは1問から始めよう！');return l.join('<br>')}
 /** w：1 勝ち、0 負け、2 ひきわけ・とちゅうで終わり */
-function finish(w,note=''){if(G.ph==='end')return;G.ph='end';G.endT=performance.now();LEFT=G.redo;const n=G.ok+G.seen,k=G.kind,st=stats(),time=G.now-G.t0;w===1?SE.win():SE.lose();
+function finish(w,note=''){if(G.ph==='end')return;G.ph='end';G.endT=performance.now();ptKeep();LEFT=G.redo;const n=G.ok+G.seen,k=G.kind,st=stats(),time=G.now-G.t0;w===1?SE.win():SE.lose();
  st.q=(st.q||0)+n;st.can=(st.can||0)+G.can.length;st.combo=Math.max(st.combo,G.maxc);let nb='';
  if(k==='s'){if(!S.lv)store.set('af',clamp(AF()*(w?.94:1.25),.9,2.4));if(w){st.w++;const key=selKey()+'-'+S.lv,best=store.get('best',{});st.wl[key]=(st.wl[key]||0)+1;if(S.lv&&(!best[key]||time<best[key])){best[key]=Math.round(time);store.set('best',best);nb=`レベル${S.lv}の最速勝利の新記録！ ${mmss(time)}<br>`}}}
  else if(w===1)st[k==='v'?'v':'b']=(st[k==='v'?'v':'b']||0)+1;
@@ -329,7 +344,7 @@ $('again').onclick=async()=>{if(!G||G.kind==='s')return startSolo();if(!NET){goH
  const k=NET.k,b=$('again');b.disabled=true;$('rsent').textContent='部屋にもどっています…';clearTimeout(NET.t);const me=NET;
  for(let i=0;i<8;i++){if(NET!==me)break;try{if(!me.busy)await api({a:'rpl',k,p:PID,g:me.g,d:{td:G.td,got:G.got,hp:G.hp,n:G.ok+G.seen,sk:G.sk,w:G.lastSk||'',fin:2}});const r=await api({a:'rjn',k,p:PID,l:look()});if(NET!==me)break;if(r.ok&&r.g!==G.net.g){NET={k:r.k,m:r.m,tl:r.tl,bl:r.bl,g:r.g,r:null,q:me.q};b.disabled=false;return lobby()}if(!r.ok&&!['busy'].includes(r.err)){$('rsent').textContent=errText(r.err);break}}catch{}await new Promise(f=>setTimeout(f,2500))}
  b.disabled=false;if(NET===me)$('rsent').textContent='まだもどれません。少し待って、もう一度おしてください。'};
-function goHome(){stopNet();G=null;paused=false;hideBattle();page('home')}
+function goHome(){ptKeep();stopNet();G=null;paused=false;hideBattle();page('home')}
 $('bye').onclick=$('quit').onclick=goHome;
 function pause(v){if(!G||G.ph==='end')return;$('stop').hidden=!v;paused=v&&G.kind==='s';if(v)$('cont').focus()}
 $('pause').onclick=()=>pause(true);$('cont').onclick=()=>pause(false);
@@ -360,6 +375,7 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-prev)/
 function tick(dt){G.now+=dt;if(G.mt>0&&(G.mt-=dt)<=0&&G.ph!=='count')$('msg').textContent='';
  if(G.ph==='count'){G.cd-=dt;const c=Math.ceil(G.cd-.6),m=G.cd>.6?(c>3?'もうすぐ！':String(c)):'ファイト！';if($('msg').textContent!==m){$('msg').textContent=m;m==='ファイト！'?SE.go():SE.count()}if(G.cd<=0){G.t0=G.now;G.mt=.5;nextQ()}}
  else if(G.ph==='next'&&G.now>=G.nx){if(G.kind==='s'&&G.ehp<=0)finish(1);else nextQ()}
+ if(G.ph==='q'&&dt)ptTick(dt);
  if(G.ph==='q'){if($('ans').className&&G.lock<=G.now)$('ans').className='';if(G.kind==='s'&&G.now>=G.cpu.at)cpuTurn()}
  if(G.ph!=='end'&&G.ph!=='count'){let s=G.now-G.t0;if(G.net){s=Math.max(0,G.left-s);if(s<=0)zero();
    if(G.kind==='c'&&G.ph!=='zero'&&(G.bat-=dt)<=0){G.bat=12+Math.random()*4;if(!G.tired){hurt(12);bars();endCheck()}}}$('clock').textContent=mmss(G.net?Math.ceil(s):s)}
