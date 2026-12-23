@@ -6,20 +6,20 @@
  *
  * すること
  *   ・友達との対戦と協力（部屋のようすはキャッシュに置き、シートには残さない）
- *   ・記録（児童が記録コードを入れたときだけ、「記録」シートに1試合1行で残す）
+ *   ・記録（児童が学級コードの画面で「まとめて送る」を押したときだけ、「記録」シートに1試合1行で残す）
  *
  * シート
- *   記録コード … 先生が作った記録コード。作った日だけ使える
+ *   記録コード … 学級コードと、その期限
  *   記録 … 届いた記録
- *   設定 … 先生用コード（B1）
+ *   設定 … 先生用コード（B1）、学級コードの期間（B3）
  * 前の版の「授業」「算数」「ボス戦」シートは使いません。中身はそのまま残ります。
  */
 
 /** この受け取り口の版。変えたら数を上げて、新しいバージョンでデプロイし直す */
-const VERSION = 5;
+const VERSION = 6;
 
 const SH_CONF = '設定', SH_CODE = '記録コード', SH_REC = '記録';
-const C_HEAD = ['記録コード', '作成日時', 'メモ'];
+const C_HEAD = ['記録コード', '作成日時', 'メモ', '期限'];
 const R_HEAD = ['記録ID', '記録コード', '番号', '日時', '遊び方', '問題', '結果', 'といた問題', '自分でできた', 'まちがい', 'できるようになった', '平均の答える時間（秒）', '受信日時'];
 
 function setup() {
@@ -55,7 +55,7 @@ function doPost(e) {
       case 'rpl': return out_(rpl_(q));
       case 'rlv': return out_(rlv_(q));
       case 'send': return out_(send_(q));
-      case 'chk': return out_(codeOk_(q.k) ? { ok: true } : badCode_());
+      case 'chk': { const u = codeOk_(q.k); return out_(u ? { ok: true, u: u } : badCode_()); }
       case 'cmk': return out_(teacher_(q, cmk_));
       case 'list': return out_(teacher_(q, list_));
       default: return out_({ ok: false, err: 'bad', v: VERSION });
@@ -67,11 +67,11 @@ function int_(v, a, b) { return typeof v === 'number' && Math.floor(v) === v && 
 function cache_() { return CacheService.getScriptCache(); }
 function locked_(f) {
   const lock = LockService.getScriptLock();
-  lock.waitLock(15000);
+  lock.waitLock(25000);
   try { return f(); } finally { lock.releaseLock(); }
 }
 
-/* ---------- 先生用コード・記録コード ---------- */
+/* ---------- 先生用コード・学級コード ---------- */
 
 function tooMany_(kind) { return Number(cache_().get('miss_' + kind) || 0) >= (kind === 't' ? 10 : 300); }
 function miss_(kind) { const k = 'miss_' + kind; cache_().put(k, String(Number(cache_().get(k) || 0) + 1), 600); }
@@ -82,32 +82,65 @@ function teacher_(q, f) {
   return f(q);
 }
 function day_(d) { return Utilities.formatDate(d, 'Asia/Tokyo', 'yyyy-MM-dd'); }
+/** n日後の終わり（日本時間 23:59:59） */
+function endOfDay_(d) { return new Date(day_(d) + 'T23:59:59+09:00'); }
+
+/* 学級コード（シートの名前は、前の版と同じ「記録コード」）
+ * いま使えるコードは1つ。期限が来ると、先生が先生用画面を開いたときに新しいコードが自動でできる */
+const PERIOD = { w: '1週間', m: '1か月', q: '3か月' };
+function period_() {
+  const v = String(SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH_CONF).getRange('B3').getValue());
+  return Object.keys(PERIOD).find(function (p) { return PERIOD[p] === v; }) || 'm';
+}
+function until_(now, p) {
+  const e = endOfDay_(now);
+  if (p === 'w') return new Date(e.getTime() + 6 * 864e5);
+  const a = day_(now).split('-').map(Number), n = p === 'q' ? 3 : 1;
+  // 来月（3か月後）の同じ日の前の日まで。同じ日がない月は、その月の終わりまで
+  const y = a[0] + Math.floor((a[1] - 1 + n) / 12), m = (a[1] - 1 + n) % 12, last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  const d = new Date(Date.UTC(y, m, a[2] > last ? last : a[2] - 1));
+  return new Date(d.toISOString().slice(0, 10) + 'T23:59:59+09:00');
+}
 function codes_() {
-  return sheet_(SH_CODE, C_HEAD).getDataRange().getValues().slice(1).map(function (x) {
-    return { k: String(x[0]).replace(/^'/, '').padStart(5, '0'), d: x[1] instanceof Date ? x[1] : new Date(0), n: String(x[2] || '') };
+  return sheet_(SH_CODE, C_HEAD).getDataRange().getValues().slice(1).map(function (x, i) {
+    const d = x[1] instanceof Date ? x[1] : new Date(0);
+    return { row: i + 2, k: String(x[0]).replace(/^'/, '').padStart(5, '0'), d: d, u: x[3] instanceof Date ? x[3] : endOfDay_(d), cur: x[3] instanceof Date };
   });
 }
-/** 記録コードは、作った日の間だけ使える */
+/** 使えるコードなら期限（ミリ秒）、使えなければ0 */
 function codeOk_(k) {
   k = String(k || '');
-  if (!/^\d{5}$/.test(k) || tooMany_('c')) return false;
-  const today = day_(new Date()), hit = cache_().get('C' + k);
-  if (hit) return hit === today;
-  if (!codes_().some(function (c) { return c.k === k && day_(c.d) === today; })) return false;
-  cache_().put('C' + k, today, 21600);
-  return true;
+  if (!/^\d{5}$/.test(k) || tooMany_('c')) return 0;
+  const hit = Number(cache_().get('U' + k) || 0);
+  if (hit) return hit > Date.now() ? hit : 0;
+  const c = codes_().find(function (c) { return c.k === k && c.u.getTime() > Date.now(); });
+  if (!c) return 0;
+  cache_().put('U' + k, String(c.u.getTime()), 600);
+  return c.u.getTime();
 }
 function badCode_() { miss_('c'); return { ok: false, err: 'code' }; }
-function cmk_(q) {
+function newest_(cs) { return cs.filter(function (c) { return c.cur && c.u.getTime() > Date.now(); }).pop(); }
+/** いまの学級コード。期限が切れていれば作る。fresh のときは、いまのコードを終わらせて作り直す */
+function current_(fresh) {
+  if (!fresh) { const c = newest_(codes_()); if (c) return c; }
   return locked_(function () {
-    const have = new Set(codes_().map(function (c) { return c.k; }));
+    const cs = codes_(), c = newest_(cs), now = new Date(), sh = sheet_(SH_CODE, C_HEAD);
+    if (c && !fresh) return c;
+    if (sh.getRange('D1').getValue() !== C_HEAD[3]) sh.getRange('D1').setValue(C_HEAD[3]);
+    cs.forEach(function (x) { if (x.u.getTime() > now.getTime()) { sh.getRange('D' + x.row).setValue(now); cache_().remove('U' + x.k); } });
+    const have = new Set(cs.map(function (x) { return x.k; }));
     let k = '';
     do { k = String(Math.floor(Math.random() * 100000)).padStart(5, '0'); } while (have.has(k));
-    const now = new Date();
-    sheet_(SH_CODE, C_HEAD).appendRow(["'" + k, now, String(q.n || '').replace(/^[=+\-@]+/, '').slice(0, 40)]);
-    cache_().put('C' + k, day_(now), 21600);
-    return { ok: true, k: k };
+    const u = until_(now, period_());
+    sh.appendRow(["'" + k, now, '', u]);
+    return { k: k, d: now, u: u };
   });
+}
+/** 先生：期間を決めて、新しい学級コードにする */
+function cmk_(q) {
+  if (PERIOD[q.per]) SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH_CONF).getRange('A3:B3').setValues([['学級コードの期間', PERIOD[q.per]]]);
+  current_(true);
+  return list_({});
 }
 
 /* ---------- 記録 ---------- */
@@ -120,27 +153,28 @@ function valid_(r) {
 }
 function send_(q) {
   if (!codeOk_(q.k)) return badCode_();
-  const recs = (Array.isArray(q.r) ? q.r : []).slice(0, 30).filter(valid_);
-  if (recs.length) locked_(function () {
+  const recs = (Array.isArray(q.r) ? q.r : []).slice(0, 200), good = recs.filter(valid_);
+  if (good.length) locked_(function () {
     const sh = sheet_(SH_REC, R_HEAD), last = sh.getLastRow();
     const have = new Set(last > 1 ? sh.getRange(2, 1, last - 1, 1).getValues().map(function (x) { return String(x[0]); }) : []);
     const now = new Date(), rows = [];
-    recs.forEach(function (r) {
+    good.forEach(function (r) {
       if (have.has(r.i)) return;
       have.add(r.i);
       rows.push([r.i, "'" + q.k, r.b, new Date(r.t * 1000), PLAY[r.m], r.u, WIN[r.w], r.n, r.o, r.x, r.c, Math.round(r.av * 10) / 10, now]);
     });
     if (rows.length) sh.getRange(last + 1, 1, rows.length, R_HEAD.length).setValues(rows);
   });
-  return { ok: true, ids: recs.map(function (r) { return r.i; }) };
+  return { ok: true, ids: recs.map(function (r) { return r && r.i; }), n: good.length };
 }
-/** 先生：記録コードの一覧と、選んだコードの記録 */
+/** 先生：いまの学級コードと、選んだコードの期間に届いた記録 */
 function list_(q) {
-  const cs = codes_().slice(-60).reverse().map(function (c) { return { k: c.k, t: Math.round(c.d.getTime() / 1000), n: c.n }; });
-  const k = String(q.k || (cs[0] ? cs[0].k : ''));
+  const c = current_(false), sec = function (d) { return Math.round(d.getTime() / 1000); };
+  const cs = codes_().slice(-40).reverse().map(function (x) { return { k: x.k, t: sec(x.d), u: sec(x.u) }; });
+  const k = /^\d{5}$/.test(q.k) ? q.k : c.k;
   const r = sheet_(SH_REC, R_HEAD).getDataRange().getValues().slice(1).filter(function (x) { return String(x[1]).replace(/^'/, '').padStart(5, '0') === k; })
-    .map(function (x) { return { b: Number(x[2]), m: x[4], u: x[5], w: x[6], n: Number(x[7]), o: Number(x[8]), x: Number(x[9]), c: Number(x[10]), av: Number(x[11]) }; });
-  return { ok: true, cs: cs, k: k, r: r };
+    .map(function (x) { return { b: Number(x[2]), m: x[4], u: x[5], w: x[6], n: Number(x[7]), o: Number(x[8]), x: Number(x[9]), c: Number(x[10]), av: Number(x[11]), at: x[12] instanceof Date ? sec(x[12]) : 0 }; });
+  return { ok: true, cur: { k: c.k, u: sec(c.u), per: period_() }, cs: cs, k: k, r: r };
 }
 
 /* ---------- 部屋（対戦・協力） ----------
