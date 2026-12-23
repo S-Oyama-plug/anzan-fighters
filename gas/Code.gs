@@ -6,17 +6,20 @@
  *
  * すること
  *   ・友達との対戦と協力（部屋のようすはキャッシュに置き、シートには残さない）
- *   ・記録（児童が学級コードの画面で「まとめて送る」を押したときだけ、「記録」シートに1試合1行で残す）
+ *   ・記録とプレイ時間（児童が学級コードの画面で「まとめて送る」を押したときだけ、「記録」に1試合1行、「プレイ時間」に1日1行で残す）
+ *   ・引っこし（児童が「パスキーを作る」を押したときだけ、ゲームのデータを7日間あずかる）
  *
  * シート
  *   記録コード … 学級コードと、その期限
  *   記録 … 届いた記録
+ *   プレイ時間 … 届いたプレイ時間（秒）
+ *   引っこし … パスキーと、あずかっているデータ。手で書きかえないでください
  *   設定 … 先生用コード（B1）、学級コードの期間（B3）
  * 前の版の「授業」「算数」「ボス戦」シートは使いません。中身はそのまま残ります。
  */
 
 /** この受け取り口の版。変えたら数を上げて、新しいバージョンでデプロイし直す */
-const VERSION = 6;
+const VERSION = 7;
 
 const SH_CONF = '設定', SH_CODE = '記録コード', SH_REC = '記録';
 const C_HEAD = ['記録コード', '作成日時', 'メモ', '期限'];
@@ -55,6 +58,8 @@ function doPost(e) {
       case 'rpl': return out_(rpl_(q));
       case 'rlv': return out_(rlv_(q));
       case 'send': return out_(send_(q));
+      case 'pkc': return out_(pkc_(q));
+      case 'pkg': return out_(pkg_(q));
       case 'chk': { const u = codeOk_(q.k); return out_(u ? { ok: true, u: u } : badCode_()); }
       case 'cmk': return out_(teacher_(q, cmk_));
       case 'list': return out_(teacher_(q, list_));
@@ -154,18 +159,14 @@ function valid_(r) {
 function send_(q) {
   if (!codeOk_(q.k)) return badCode_();
   const recs = (Array.isArray(q.r) ? q.r : []).slice(0, 200), good = recs.filter(valid_);
-  if (good.length) locked_(function () {
-    const sh = sheet_(SH_REC, R_HEAD), last = sh.getLastRow();
-    const have = new Set(last > 1 ? sh.getRange(2, 1, last - 1, 1).getValues().map(function (x) { return String(x[0]); }) : []);
-    const now = new Date(), rows = [];
-    good.forEach(function (r) {
-      if (have.has(r.i)) return;
-      have.add(r.i);
-      rows.push([r.i, "'" + q.k, r.b, new Date(r.t * 1000), PLAY[r.m], r.u, WIN[r.w], r.n, r.o, r.x, r.c, Math.round(r.av * 10) / 10, now]);
+  const times = (Array.isArray(q.p) ? q.p : []).slice(0, 200), okT = times.filter(validT_), now = new Date();
+  if (good.length || okT.length) locked_(function () {
+    if (good.length) add_(sheet_(SH_REC, R_HEAD), R_HEAD.length, good, function (r) {
+      return [r.i, "'" + q.k, r.b, new Date(r.t * 1000), PLAY[r.m], r.u, WIN[r.w], r.n, r.o, r.x, r.c, Math.round(r.av * 10) / 10, now];
     });
-    if (rows.length) sh.getRange(last + 1, 1, rows.length, R_HEAD.length).setValues(rows);
+    if (okT.length) add_(sheet_(SH_TIME, T_HEAD), T_HEAD.length, okT, function (p) { return [p.i, "'" + q.k, p.b, "'" + p.d, p.s, now]; });
   });
-  return { ok: true, ids: recs.map(function (r) { return r && r.i; }), n: good.length };
+  return { ok: true, ids: recs.map(function (r) { return r && r.i; }), n: good.length, pids: times.map(function (p) { return p && p.i; }) };
 }
 /** 先生：いまの学級コードと、選んだコードの期間に届いた記録 */
 function list_(q) {
@@ -174,7 +175,61 @@ function list_(q) {
   const k = /^\d{5}$/.test(q.k) ? q.k : c.k;
   const r = sheet_(SH_REC, R_HEAD).getDataRange().getValues().slice(1).filter(function (x) { return String(x[1]).replace(/^'/, '').padStart(5, '0') === k; })
     .map(function (x) { return { b: Number(x[2]), m: x[4], u: x[5], w: x[6], n: Number(x[7]), o: Number(x[8]), x: Number(x[9]), c: Number(x[10]), av: Number(x[11]), at: x[12] instanceof Date ? sec(x[12]) : 0 }; });
-  return { ok: true, cur: { k: c.k, u: sec(c.u), per: period_() }, cs: cs, k: k, r: r };
+  return { ok: true, cur: { k: c.k, u: sec(c.u), per: period_() }, cs: cs, k: k, r: r, p: times_(k) };
+}
+
+/* プレイ時間。端末は、まだ送っていない分を「日付ごとの秒数」で送る。IDで見分けるので、2回届いても増えない */
+const SH_TIME = 'プレイ時間', T_HEAD = ['時間ID', '学級コード', '番号', '日付', 'プレイ時間（秒）', '受信日時'];
+function validT_(p) {
+  return p && typeof p === 'object' && /^[0-9a-z]{6,24}$/.test(p.i) && int_(p.b, 1, 45) && /^20\d\d-\d{1,2}-\d{1,2}$/.test(p.d) && int_(p.s, 1, 86400);
+}
+/** 新しいIDの行だけを足す（ロックの中で呼ぶ） */
+function add_(sh, width, list, row) {
+  const last = sh.getLastRow(), have = new Set(last > 1 ? sh.getRange(2, 1, last - 1, 1).getValues().map(function (x) { return String(x[0]); }) : []), rows = [];
+  list.forEach(function (r) { if (!have.has(r.i)) { have.add(r.i); rows.push(row(r)); } });
+  if (rows.length) sh.getRange(last + 1, 1, rows.length, width).setValues(rows);
+}
+function times_(k) {
+  return sheet_(SH_TIME, T_HEAD).getDataRange().getValues().slice(1).filter(function (x) { return String(x[1]).replace(/^'/, '').padStart(5, '0') === k; })
+    .map(function (x) { return { b: Number(x[2]), d: x[3] instanceof Date ? day_(x[3]) : String(x[3]).replace(/^'/, ''), s: Number(x[4]), at: x[5] instanceof Date ? Math.round(x[5].getTime() / 1000) : 0 }; });
+}
+
+/* ---------- 引っこし（ほかの端末で続きから遊ぶ） ----------
+ * 児童が「パスキーを作る」をおしたときだけ、その時点のデータを「引っこし」シートに置く。7日たった分は、次にだれかが作るときに消える。
+ * データにはゲームの進み具合と、まだ送っていない記録だけが入る。名前は入らない */
+const SH_MOVE = '引っこし', M_HEAD = ['パスキー', '作成日時', '期限', 'データ（さわらない）'];
+const MOVE_DAYS = 7, CUT = 45000, CUTS = 8;
+function pkc_(q) {
+  const d = typeof q.d === 'string' ? q.d : '';
+  if (d.charAt(0) !== '{') return { ok: false, err: 'bad' };
+  if (d.length > CUT * CUTS) return { ok: false, err: 'big' };
+  const made = Number(cache_().get('moves') || 0);
+  if (made >= 300) return { ok: false, err: 'crowd' }; // いたずらで作り続けられないようにする
+  return locked_(function () {
+    cache_().put('moves', String(made + 1), 600);
+    const sh = sheet_(SH_MOVE, M_HEAD), now = new Date(), last = sh.getLastRow();
+    const v = last > 1 ? sh.getRange(2, 1, last - 1, 3).getValues() : [];
+    let old = 0;
+    while (old < v.length && !(v[old][2] instanceof Date && v[old][2] > now)) old++;
+    if (old) { if (sh.getMaxRows() - 1 <= old) sh.insertRowsAfter(sh.getMaxRows(), 1); sh.deleteRows(2, old); }
+    const have = new Set(v.map(function (x) { return String(x[0]); }));
+    let k = '';
+    do { k = ''; for (let i = 0; i < 10; i++) k += Math.floor(Math.random() * 10); } while (have.has('K' + k));
+    const u = new Date(now.getTime() + MOVE_DAYS * 864e5), row = ['K' + k, now, u];
+    for (let i = 0; i < d.length; i += CUT) row.push('~' + d.slice(i, i + CUT)); // 先頭の ~ は、数式と読まれないようにするため
+    sh.appendRow(row);
+    return { ok: true, k: k, u: u.getTime() };
+  });
+}
+function pkg_(q) {
+  if (tooMany_('p')) return { ok: false, err: 'locked' };
+  const sh = sheet_(SH_MOVE, M_HEAD), last = sh.getLastRow(), k = String(q.k || '');
+  if (/^\d{10}$/.test(k) && last > 1) {
+    const i = sh.getRange(2, 1, last - 1, 3).getValues().findIndex(function (x) { return x[0] === 'K' + k && x[2] instanceof Date && x[2] > new Date(); });
+    if (i >= 0) return { ok: true, d: sh.getRange(i + 2, 4, 1, CUTS).getValues()[0].map(function (s) { return String(s).slice(1); }).join('') };
+  }
+  miss_('p');
+  return { ok: false, err: 'pass' };
 }
 
 /* ---------- 部屋（対戦・協力） ----------
