@@ -13,6 +13,8 @@ const rankX=rk=>1+1.5*(Math.min(40,rk)-1)/39;
 const lvX=(lv,win)=>!lv?1:lv>7?win?1+(lv-7)*.1:1:1-(7-lv)*.05;
 /** 使っているキャラの倍率：キャラガチャのノーマル・レア・SR・SSR の順。けいけんちで仲間になるキャラは1倍 */
 const CHX=[1,1.05,1.1,1.2],chX=c=>CHX[c.r||0];
+/* そのランクになると1回だけもらえるコイン */
+const RKC=[20,25,30,35,40].map(rk=>({rk,xp:40*(rk-1)**2,coin:100}));
 const coinX=(rk,lv,win,c={})=>Math.round(rankX(rk)*lvX(lv,win)*chX(c)*100)/100;
 /** もらえるコイン。n：といた問題、k：モード */
 const coinsOf=(n,k,x)=>Math.ceil(Math.round(n*PAY[k]*x*100)/100);

@@ -16,11 +16,11 @@ let EQ=store.get('eq',['a0','h0']),WEAR=store.get('wear',{});
 const save=()=>{store.set('set',S);store.set('xp',XP);store.set('coin',COIN);store.set('wz',WO);store.set('cos',CO);store.set('chr',HO);store.set('eq',EQ);store.set('wear',WEAR)};
 const wz=id=>WZ.find(w=>w.id===id),wear=()=>Object.values(WEAR).filter(id=>CO[id]).map(id=>({id,s:CO[id].s}));
 const unlocked=i=>CH[i].id?HO[CH[i].id]>0:XP>=CH[i].xp,rankOf=x=>Math.floor(Math.sqrt(x/40))+1,
- REW=[...CH.filter(c=>!c.id),...COS.filter(c=>c.rk)].sort((a,b)=>a.xp-b.xp),nextUnlock=()=>REW.find(c=>c.xp>XP);
+ REW=[...CH.filter(c=>!c.id),...COS.filter(c=>c.rk),...RKC].sort((a,b)=>a.xp-b.xp),nextUnlock=()=>REW.find(c=>c.xp>XP);
 /** つぎのごほうびの名前と、そろったときの言葉 */
 const nxText=nx=>nx?`${nx.rk?`ランク${nx.rk}のごほうびまで`:'つぎのなかままで'} あと${nx.xp-XP}`:'ごほうびが ぜんぶ そろいました';
-/** ランクのごほうびのコスチュームをわたす */
-const grant=()=>{for(const c of COS)if(c.rk&&XP>=c.xp&&!CO[c.id])CO[c.id]={s:1,c:0}};
+/** ランクのごほうび（コスチュームとコイン）をわたす。S.rw：コインをもう受け取ったランク */
+const grant=()=>{for(const c of COS)if(c.rk&&XP>=c.xp&&!CO[c.id])CO[c.id]={s:1,c:0};if(!Array.isArray(S.rw))S.rw=[];for(const r of RKC)if(XP>=r.xp&&!S.rw.includes(r.rk)){S.rw.push(r.rk);COIN+=r.coin}};
 const xpPct=()=>{const nx=nextUnlock(),p=[...REW].reverse().find(c=>c.xp<=XP).xp;return nx?100*(XP-p)/(nx.xp-p):100};
 /* CFG：初級・中級・上級の単元。先生用の画面で決めたもの（前に読みこんだ分を端末に残しておく）。なければ最初の設定 */
 let CFG=store.get('cfg',null);if(!okCfg(CFG))CFG=DEF;
@@ -420,7 +420,7 @@ function finish(w,note=''){if(G.ph==='end')return;G.ph='end';G.endT=performance.
  $('rs').textContent=(note?note+'　':'')+(k==='s'?`${G.c.ch.n}（${lvName()}）との勝負`:k==='v'?`${G.c.ch.n}との対戦　のこり体力 ${Math.max(0,Math.ceil(G.hp))} 対 ${Math.max(0,Math.ceil(G.ehp))}`:`${G.mates.length+1}人で協力　ボスの体力 のこり${clamp(Math.ceil(100*G.ehp/G.emax),0,100)}%`)+'　'+setName();
  $('rst').innerHTML=tiles([['といた問題',n+'問'],['できるようになった',G.can.length+'問'],['最高連続正解',G.maxc+'問'],[cx!==1?`コイン（${x1(cx)}倍）`:'コイン','＋'+cn+'まい'],...(k==='c'?[['みんなで といた',n+(G.others||[]).reduce((a,o)=>a+o.n,0)+'問']]:[])]);
  $('rgw').innerHTML=nb+grew();$('rxp').textContent=`けいけんち ＋${gx}`;$('rxb').style.width=xpPct()+'%';const nx=nextUnlock();$('rxn').textContent=nxText(nx);
- $('unl').hidden=!nw.length;if(nw.length){const u=nw[nw.length-1];$('unl').innerHTML=`<canvas width="260" height="260" style="width:130px;height:130px"></canvas><br>${u.rk?`ランク${u.rk}のごほうび「${esc(u.n)}」を もらった！`:`「${esc(u.n)}」が なかまになった！`}${nw.length>1?`（ほか${nw.length-1}つ）`:''}`;u.rk?thumb($('unl').firstChild,CH[S.ch],false,[{id:u.id,s:1}]):thumb($('unl').firstChild,u);setTimeout(SE.up,900)}
+ $('unl').hidden=!nw.length;if(nw.length){const u=nw[nw.length-1];$('unl').innerHTML=`${u.coin?'<i class="coin" style="font-size:60px"></i>':'<canvas width="260" height="260" style="width:130px;height:130px"></canvas>'}<br>${u.coin?`ランク${u.rk}のごほうび コイン${u.coin}まいを もらった！`:u.rk?`ランク${u.rk}のごほうび「${esc(u.n)}」を もらった！`:`「${esc(u.n)}」が なかまになった！`}${nw.length>1?`（ほか${nw.length-1}つ）`:''}`;u.coin||(u.rk?thumb($('unl').firstChild,CH[S.ch],false,[{id:u.id,s:1}]):thumb($('unl').firstChild,u));setTimeout(SE.up,900)}
  $('rsent').textContent='';
  if(n){const av=G.times.length?G.times.reduce((a,b)=>a+b,0)/G.times.length:0;LOG=[...LOG,{i:rid(),t:Math.round(Date.now()/1000),m:k,u:setName(),w,n:Math.min(500,n),o:Math.min(500,G.ok),x:Math.min(999,G.ng),c:Math.min(500,G.can.length),av:Math.min(999,Math.round(av*10)/10)}].slice(-LOGMAX);store.set('log',LOG)}
  const g0=G;setTimeout(()=>{if(G!==g0)return;hideBattle();page('res');$('again').focus()},calm?200:1500)}
@@ -476,5 +476,5 @@ function draw(dt){g.save();if(shake>0){if(!calm)g.translate((Math.random()-.5)*1
   G.fx=G.fx.filter(f=>(f.t+=dt)<1);for(const f of G.fx){g.save();g.globalAlpha=1-f.t;g.font=`400 ${Math.max(24,H*.07)}px "Dela Gothic One",sans-serif`;g.textAlign='center';g.lineWidth=7;g.strokeStyle=INK;g.fillStyle=f.c;g.strokeText(f.v,f.x,f.y-f.t*50);g.fillText(f.v,f.x,f.y-f.t*50);g.restore()}}
  parts=parts.filter(p=>(p.l-=dt)>0);for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=600*dt;g.save();g.translate(p.x,p.y);g.rotate(p.a+T*5);g.globalAlpha=Math.min(1,p.l*3);g.fillStyle=p.c;g.fillRect(-p.r/2,-p.r/2,p.r,p.r*.7);g.restore()}g.restore()}
 
-grant();if(!CH[S.ch]||!unlocked(S.ch))S.ch=0;EQ=EQ.filter(id=>WO[id]);if(EQ.length<2)EQ=['a0','h0'];
+grant();save();if(!CH[S.ch]||!unlocked(S.ch))S.ch=0;EQ=EQ.filter(id=>WO[id]);if(EQ.length<2)EQ=['a0','h0'];
 page('home');const route=()=>{if(location.hash==='#sensei'&&!G)openTea()};route();addEventListener('hashchange',route);requestAnimationFrame(frame);
