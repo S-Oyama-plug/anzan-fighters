@@ -210,7 +210,7 @@ const needKeys=()=>{const a=active();return{r:a.some(u=>u.k==='r'),f:a.some(u=>u
 function buildPad(){const k=needKeys();$('pad').hidden=$('ans').hidden=S.mode!=='pad';$('cho').hidden=S.mode==='pad';$('cho').innerHTML='';
  $('pad').innerHTML=['7','8','9','⌫','4','5','6',k.f?'/':'','1','2','3',k.r?'あまり':'','0',k.d?'.':'','OK'].map(x=>x==='OK'?'<button class="go" data-k="ok">こたえる</button>':x===''?'<span></span>':`<button data-k="${x}" class="${x.length>1||x==='/'?'sm':''}" aria-label="${x==='⌫'?'1文字けす':x==='/'?'分数':x}">${x==='/'?'分数 /':x}</button>`).join('')}
 function drawAns(){$('ans').innerHTML=buf?html(buf):'<small>答えを入力</small>'}
-const live=()=>G&&!paused&&G.ph==='q'&&!(G.lock>G.now);
+const live=()=>G&&!paused&&$('ren').hidden&&G.ph==='q'&&!(G.lock>G.now);
 function key(k){if(!live())return;if(k==='ok')return submit(buf);
  if(k==='⌫'){buf=buf.endsWith('あまり')?buf.slice(0,-3):buf.slice(0,-1);return drawAns()}
  if(buf.length>12)return;if(k==='/'&&(/[\/.]|あまり/.test(buf)||!/\d$/.test(buf)))return;if(k==='あまり'&&(/[\/.]|あまり/.test(buf)||!/\d$/.test(buf)))return;
@@ -218,7 +218,7 @@ function key(k){if(!live())return;if(k==='ok')return submit(buf);
 $('pad').addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(b){e.preventDefault();key(b.dataset.k)}});
 $('pad').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&e.detail===0)key(b.dataset.k)});
 $('cho').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled)choose(b)};
-addEventListener('keydown',e=>{if(!G||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key==='Escape'){e.preventDefault();return pause(!paused)}if(paused||e.target.closest('button')&&(e.key==='Enter'||e.key===' '))return;
+addEventListener('keydown',e=>{if(!G||!$('ren').hidden||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key==='Escape'){e.preventDefault();return pause(!paused)}if(paused||e.target.closest('button')&&(e.key==='Enter'||e.key===' '))return;
  if(e.key==='h'){e.preventDefault();return $('hintb').click()}if(e.key==='z'||e.key==='x'){e.preventDefault();return useSkill(e.key==='z'?0:1)}
  if(S.mode==='ch'){const b=$('cho').children['1234'.indexOf(e.key)];if(b&&!b.disabled){e.preventDefault();choose(b)}return}
  const k=needKeys();if(/^\d$/.test(e.key)||e.key==='.'||e.key==='/'&&k.f)key(e.key);else if((e.key==='r'||e.key==='a')&&k.r)key('あまり');else if(e.key==='Backspace')key('⌫');else if(e.key==='Enter'){if(!e.repeat)key('ok')}else return;e.preventDefault()});
@@ -244,7 +244,7 @@ const say=(t,s=1)=>{$('msg').innerHTML=t;G.mt=s};
 function nextQ(){G.n++;const i=G.redo.findIndex(x=>x.at<=G.n);let q,unit;
  if(i>=0){const x=G.redo.splice(i,1)[0];q=x.q;unit=x.u;q.redo=(q.redo||0)+1}
  else{unit=pickUnit();q=makeQ(unit);if(q.q===G.last)q=makeQ(unit)}
- q.d=unit.d;q.u=unit;q.help=0;q.due=0;q.mis=0;G.last=q.q;G.q=q;buf='';drawAns();$('ans').className='';$('hintb').disabled=false;$('hintb').textContent='ヒントを見る';drawCard();
+ q.d=unit.d;q.u=unit;q.help=0;q.due=0;q.mis=0;G.fr=performance.now();G.lt=0;G.last=q.q;G.q=q;buf='';drawAns();$('ans').className='';$('hintb').disabled=false;$('hintb').textContent='ヒントを見る';drawCard();
  if(S.mode==='ch')$('cho').innerHTML=choicesFor(q).map(s=>`<button data-v="${esc(s)}">${html(s)}</button>`).join('');
  G.ph='q';G.qt=G.now;if(G.kind==='s')planCpu(1)}
 function drawCard(){const c=$('card'),q=G.q,sho=q.help>=2;c.className=q.word?'word':'';
@@ -263,15 +263,33 @@ $('hintb').onclick=()=>{if(live())helpUp();$('hintb').blur()};
 /** できなかった問題は、3問あとにもう一度出す（2回まで） */
 function redoLater(){const q=G.q;if((q.redo||0)<2&&!G.redo.some(x=>x.q===q))G.redo.push({q,u:q.u,at:G.n+3})}
 function submit(s){if(!s)return;const r=judge(G.q.a,s);if(r==='ok')return right();if(r!=='ng')return say(`<small>${esc(r.hint)}</small>`,1.4);wrong()}
+/* ===== 連打の見はり =====
+ * 点数で判定する。おせるようになってから1秒たたないうちのまちがい：2点、まちがえて待っている間に4回以上おす：1回1点（1問で3点まで）、
+ * 1回で正解すると1点へる。SPAM点になったら連打とみなす。点数は勝負ごとに0から。
+ * 見つかったら、そのバトルはその場で終わり（コインとけいけんちはなし。対戦・協力では部屋から抜ける）。
+ * その日の1回目は警告だけ。同じ日にもう一度見つかったら、持っているコインの90％を没収する。
+ * 時間は実際の時計ではかる（動きの遅い端末で、考えた子を連打とまちがえないように） */
+const SPAM=6;
+function fastNg(){const t=performance.now();if(t-G.fr<1000)spam(2);G.fr=t+600;G.lt=0}
+function spam(n){G.sp=(G.sp||0)+n;if(G.sp>=SPAM&&!G.out){G.out=1;const g=G;setTimeout(()=>{if(G===g&&G.ph!=='end')spamOut()},0)}}
+function spamOut(){const n=NET;
+ if(n&&G.kind==='v'){const d={td:Math.round(G.td*10)/10,got:Math.round(G.got*10)/10,hp:0,n:G.ok+G.seen,sk:G.sk,w:'',fin:2},f=i=>api({a:'rpl',k:n.k,p:PID,g:n.g,d}).then(r=>{if(!r.ok&&r.err!=='none'&&r.err!=='out')throw 0}).catch(()=>{if(i)setTimeout(f,1500,i-1)});setTimeout(f,n.busy?1500:0,3)} // 相手がすぐ勝ちになるように、負けを伝える
+ goHome();const w=store.get('ren',null)===today(),b=COIN;store.set('ren',today());
+ if(w){COIN=Math.floor(b*.1);save()}
+ $('rent').textContent=w?'コインを没収しました':'連打していませんか？';
+ $('renm').innerHTML=w?`問題を見ないで、ボタンをおし続けていました。<br>持っているコインの90％を没収（ぼっしゅう）しました。<b class="t" style="display:block;font-size:26px;color:var(--y)">${b}まい → ${COIN}まい</b>`:`問題を見ないで、ボタンをおし続けているようです。よく考えて答えましょう。<br>今日もう一度見つかると、持っているコインの<b class="t">90％を没収（ぼっしゅう）</b>します。`;$('renm').innerHTML+='<br>バトルはここで終わりです。このバトルのコインとけいけんちはもらえません。';
+ drawHome();$('ren').hidden=false;SE.lose();const o=$('renb');o.disabled=true;let k=3;const f=()=>{o.textContent=k?`わかりました（${k}）`:'わかりました';o.disabled=k>0;if(k--)setTimeout(f,1000)};f()}
+$('renb').onclick=()=>{$('ren').hidden=true};
+
 /* 4つから えらぶ：当てずっぽうの連打が得にならないようにする。
  * 1回まちがえると WAIT 秒えらべない。2回目で当たっても、こうげきは半分。2回まちがえたら、答えを見せて次の問題へ（こうげきなし、といた数にも入れない） */
 const WAIT=3;
-function choose(b){if(!live()||G.now-G.qt<.4)return;if(judge(G.q.a,b.dataset.v)==='ok')return right();b.disabled=true;b.classList.add('off');if(++G.q.mis>1)return giveUp();wrong();G.lock=G.now+WAIT;waitTick()}
-function giveUp(){const q=G.q;G.ng++;G.combo=0;SE.ng();learned(q.u,false,G.now-G.qt);redoLater();for(const b of $('cho').children)b.disabled=true;$('hintb').disabled=true;$('hintb').textContent='次の問題へ進みます';
+function choose(b){if(G&&G.ph==='q'&&G.q.mis&&G.lock>G.now&&++G.lt>3&&G.lt<7)spam(1);if(!live()||G.now-G.qt<.4)return;if(judge(G.q.a,b.dataset.v)==='ok')return right();b.disabled=true;b.classList.add('off');if(++G.q.mis>1)return giveUp();wrong();G.lock=G.now+WAIT;G.fr+=(WAIT-.6)*1000;waitTick()}
+function giveUp(){fastNg();const q=G.q;G.ng++;G.combo=0;SE.ng();learned(q.u,false,G.now-G.qt);redoLater();for(const b of $('cho').children)b.disabled=true;$('hintb').disabled=true;$('hintb').textContent='次の問題へ進みます';
  $('card').innerHTML=html(q.q)+(q.word?'　':'＝')+`<span style="color:var(--red)">${html(txt(q.a))}</span><span class="hint">${html(HINT[q.u.id](q))}</span>`;G.ph='next';G.nx=G.now+2.5;bars()}
 function waitTick(){const c=$('cho'),n=G.ph==='q'&&G.q.mis?Math.ceil(G.lock-G.now):0;if(n>0){const t=`よく考えて えらびなおそう ${n}`;if(c.dataset.w!==t)c.dataset.w=t}else if(c.dataset.w)delete c.dataset.w}
-function wrong(){G.ng++;G.combo=0;G.lock=G.now+.6;SE.ng();helpUp();const c=$('card');c.classList.remove('shake');void c.offsetWidth;c.classList.add('shake');$('ans').className='lock';buf='';drawAns()}
-function right(){const t=G.now-G.qt,q=G.q,clean=q.help===0;learned(q.u,clean,t);
+function wrong(){fastNg();G.ng++;G.combo=0;G.lock=G.now+.6;SE.ng();helpUp();const c=$('card');c.classList.remove('shake');void c.offsetWidth;c.classList.add('shake');$('ans').className='lock';buf='';drawAns()}
+function right(){const t=G.now-G.qt,q=G.q,clean=q.help===0;if(!q.mis)G.sp=Math.max(0,(G.sp||0)-1);learned(q.u,clean,t);
  if(q.help<2){G.times.push(t);G.ok++}else G.seen++;
  if(clean){G.combo++;G.maxc=Math.max(G.maxc,G.combo)}else redoLater();
  const got=clean&&q.redo,fast=clean&&t<G.pace*q.d*.7;if(got)G.can.push(q);
@@ -382,7 +400,7 @@ $('again').onclick=async()=>{if(!G||G.kind==='s')return startSolo();if(!NET){goH
  b.disabled=false;if(NET===me)$('rsent').textContent='まだもどれません。少し待って、もう一度おしてください。'};
 function goHome(){ptKeep();stopNet();G=null;paused=false;hideBattle();page('home')}
 $('bye').onclick=$('quit').onclick=goHome;
-function pause(v){if(!G||G.ph==='end')return;$('stop').hidden=!v;paused=v&&G.kind==='s';if(v)$('cont').focus()}
+function pause(v){if(!G||G.ph==='end'||!$('ren').hidden)return;$('stop').hidden=!v;paused=v&&G.kind==='s';if(v)$('cont').focus()}
 $('pause').onclick=()=>pause(true);$('cont').onclick=()=>pause(false);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&G&&G.ph!=='end'&&G.kind==='s')pause(true)});
 
