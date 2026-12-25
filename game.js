@@ -244,7 +244,7 @@ const say=(t,s=1)=>{$('msg').innerHTML=t;G.mt=s};
 function nextQ(){G.n++;const i=G.redo.findIndex(x=>x.at<=G.n);let q,unit;
  if(i>=0){const x=G.redo.splice(i,1)[0];q=x.q;unit=x.u;q.redo=(q.redo||0)+1}
  else{unit=pickUnit();q=makeQ(unit);if(q.q===G.last)q=makeQ(unit)}
- q.d=unit.d;q.u=unit;q.help=0;q.due=0;G.last=q.q;G.q=q;buf='';drawAns();$('ans').className='';$('hintb').disabled=false;$('hintb').textContent='ヒントを見る';drawCard();
+ q.d=unit.d;q.u=unit;q.help=0;q.due=0;q.mis=0;G.last=q.q;G.q=q;buf='';drawAns();$('ans').className='';$('hintb').disabled=false;$('hintb').textContent='ヒントを見る';drawCard();
  if(S.mode==='ch')$('cho').innerHTML=choicesFor(q).map(s=>`<button data-v="${esc(s)}">${html(s)}</button>`).join('');
  G.ph='q';G.qt=G.now;if(G.kind==='s')planCpu(1)}
 function drawCard(){const c=$('card'),q=G.q,sho=q.help>=2;c.className=q.word?'word':'';
@@ -263,7 +263,13 @@ $('hintb').onclick=()=>{if(live())helpUp();$('hintb').blur()};
 /** できなかった問題は、3問あとにもう一度出す（2回まで） */
 function redoLater(){const q=G.q;if((q.redo||0)<2&&!G.redo.some(x=>x.q===q))G.redo.push({q,u:q.u,at:G.n+3})}
 function submit(s){if(!s)return;const r=judge(G.q.a,s);if(r==='ok')return right();if(r!=='ng')return say(`<small>${esc(r.hint)}</small>`,1.4);wrong()}
-function choose(b){if(!live())return;if(judge(G.q.a,b.dataset.v)==='ok')return right();b.disabled=true;b.classList.add('off');wrong()}
+/* 4つから えらぶ：当てずっぽうの連打が得にならないようにする。
+ * 1回まちがえると WAIT 秒えらべない。2回目で当たっても、こうげきは半分。2回まちがえたら、答えを見せて次の問題へ（こうげきなし、といた数にも入れない） */
+const WAIT=3;
+function choose(b){if(!live()||G.now-G.qt<.4)return;if(judge(G.q.a,b.dataset.v)==='ok')return right();b.disabled=true;b.classList.add('off');if(++G.q.mis>1)return giveUp();wrong();G.lock=G.now+WAIT;waitTick()}
+function giveUp(){const q=G.q;G.ng++;G.combo=0;SE.ng();learned(q.u,false,G.now-G.qt);redoLater();for(const b of $('cho').children)b.disabled=true;$('hintb').disabled=true;$('hintb').textContent='次の問題へ進みます';
+ $('card').innerHTML=html(q.q)+(q.word?'　':'＝')+`<span style="color:var(--red)">${html(txt(q.a))}</span><span class="hint">${html(HINT[q.u.id](q))}</span>`;G.ph='next';G.nx=G.now+2.5;bars()}
+function waitTick(){const c=$('cho'),n=G.ph==='q'&&G.q.mis?Math.ceil(G.lock-G.now):0;if(n>0){const t=`よく考えて えらびなおそう ${n}`;if(c.dataset.w!==t)c.dataset.w=t}else if(c.dataset.w)delete c.dataset.w}
 function wrong(){G.ng++;G.combo=0;G.lock=G.now+.6;SE.ng();helpUp();const c=$('card');c.classList.remove('shake');void c.offsetWidth;c.classList.add('shake');$('ans').className='lock';buf='';drawAns()}
 function right(){const t=G.now-G.qt,q=G.q,clean=q.help===0;learned(q.u,clean,t);
  if(q.help<2){G.times.push(t);G.ok++}else G.seen++;
@@ -271,7 +277,7 @@ function right(){const t=G.now-G.qt,q=G.q,clean=q.help===0;learned(q.u,clean,t);
  const got=clean&&q.redo,fast=clean&&t<G.pace*q.d*.7;if(got)G.can.push(q);
  if(G.gauge<5&&++G.gauge===5)SE.full();
  const T1=G.pace*q.d+1,base=G.kind==='s'?9:clamp(RATE_MIN/60*T1*(1+T1*LAG),2,40);
- hit(base*(G.net?(q.help>1?.8:got?1.15:1):q.help>1?.6:q.help?.85:got?1.25:fast?1.1:1),got);
+ hit((q.mis?.5:1)*base*(G.net?(q.help>1?.8:got?1.15:1):q.help>1?.6:q.help?.85:got?1.25:fast?1.1:1),got);
  if(G.tired&&--G.tired<=0){G.hp=50;say('<small>元気がもどった！</small>')}
  else say(got?'できるようになった！':`<small>${fast?'いつもより はやい！':q.help?'できた！':G.combo>=3?G.combo+'問れんぞく！':'せいかい！'}</small>`,.9);
  G.ph='next';G.nx=G.now+.75;bars()}
@@ -406,7 +412,7 @@ function tick(dt){G.now+=dt;if(G.mt>0&&(G.mt-=dt)<=0&&G.ph!=='count')$('msg').te
  if(G.ph==='count'){G.cd-=dt;const c=Math.ceil(G.cd-.6),m=G.cd>.6?(c>3?'もうすぐ！':String(c)):'ファイト！';if($('msg').textContent!==m){$('msg').textContent=m;m==='ファイト！'?SE.go():SE.count()}if(G.cd<=0){G.t0=G.now;G.mt=.5;nextQ()}}
  else if(G.ph==='next'&&G.now>=G.nx){if(G.kind==='s'&&G.ehp<=0)finish(1);else nextQ()}
  if(G.ph==='q'&&dt)ptTick(dt);
- if(G.ph==='q'){hintTick();if($('ans').className&&G.lock<=G.now)$('ans').className='';if(G.kind==='s'&&G.now>=G.cpu.at)cpuTurn()}
+ waitTick();if(G.ph==='q'){hintTick();if($('ans').className&&G.lock<=G.now)$('ans').className='';if(G.kind==='s'&&G.now>=G.cpu.at)cpuTurn()}
  if(G.ph!=='end'&&G.ph!=='count'){let s=G.now-G.t0;if(G.net){s=Math.max(0,G.left-s);if(s<=0)zero();
    if(G.kind==='c'&&G.ph!=='zero'&&(G.bat-=dt)<=0){G.bat=12+Math.random()*4;if(!G.tired){hurt(12);bars();endCheck()}}}$('clock').textContent=mmss(G.net?Math.ceil(s):s)}
  else if(G.ph==='count')$('clock').textContent=mmss(G.net?G.left:0);
