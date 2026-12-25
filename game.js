@@ -15,8 +15,13 @@ const WO=store.get('wz',{a0:{s:1,c:0},h0:{s:1,c:0}}),CO=store.get('cos',{}),HO=s
 let EQ=store.get('eq',['a0','h0']),WEAR=store.get('wear',{});
 const save=()=>{store.set('set',S);store.set('xp',XP);store.set('coin',COIN);store.set('wz',WO);store.set('cos',CO);store.set('chr',HO);store.set('eq',EQ);store.set('wear',WEAR)};
 const wz=id=>WZ.find(w=>w.id===id),wear=()=>Object.values(WEAR).filter(id=>CO[id]).map(id=>({id,s:CO[id].s}));
-const unlocked=i=>CH[i].id?HO[CH[i].id]>0:XP>=CH[i].xp,rankOf=x=>Math.floor(Math.sqrt(x/40))+1,nextUnlock=()=>CH.find(c=>c.xp>XP);
-const xpPct=()=>{const nx=nextUnlock(),p=[...CH].reverse().find(c=>c.xp<=XP).xp;return nx?100*(XP-p)/(nx.xp-p):100};
+const unlocked=i=>CH[i].id?HO[CH[i].id]>0:XP>=CH[i].xp,rankOf=x=>Math.floor(Math.sqrt(x/40))+1,
+ REW=[...CH.filter(c=>!c.id),...COS.filter(c=>c.rk)].sort((a,b)=>a.xp-b.xp),nextUnlock=()=>REW.find(c=>c.xp>XP);
+/** つぎのごほうびの名前と、そろったときの言葉 */
+const nxText=nx=>nx?`${nx.rk?`ランク${nx.rk}のごほうびまで`:'つぎのなかままで'} あと${nx.xp-XP}`:'ごほうびが ぜんぶ そろいました';
+/** ランクのごほうびのコスチュームをわたす */
+const grant=()=>{for(const c of COS)if(c.rk&&XP>=c.xp&&!CO[c.id])CO[c.id]={s:1,c:0}};
+const xpPct=()=>{const nx=nextUnlock(),p=[...REW].reverse().find(c=>c.xp<=XP).xp;return nx?100*(XP-p)/(nx.xp-p):100};
 /* CFG：初級・中級・上級の単元。先生用の画面で決めたもの（前に読みこんだ分を端末に残しておく）。なければ最初の設定 */
 let CFG=store.get('cfg',null);if(!okCfg(CFG))CFG=DEF;
 /* QS：友達との部屋で決めたレベル。ないときは、自分がホームで選んだレベル */
@@ -72,7 +77,7 @@ const seg=(id,v)=>{for(const b of $(id).querySelectorAll('button'))b.setAttribut
 const onSeg=(id,f)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b){f(b.dataset.v);save()}});
 
 function drawHome(){save();
- $('rank').textContent='ランク '+rankOf(XP);{const g=String(window.AF_GRADE||'');$('grd').hidden=!/^[1-6]$/.test(g);$('grd').textContent=g+'年生'}const nx=nextUnlock();$('xpt').textContent=nx?`けいけんち ${XP}　つぎのなかままで あと${nx.xp-XP}`:`けいけんち ${XP}　なかまが ぜんぶ そろいました`;$('xpb').style.width=xpPct()+'%';
+ $('rank').textContent='ランク '+rankOf(XP);{const g=String(window.AF_GRADE||'');$('grd').hidden=!/^[1-6]$/.test(g);$('grd').textContent=g+'年生'}const nx=nextUnlock();$('xpt').textContent=`けいけんち ${XP}　${nxText(nx)}`;$('xpb').style.width=xpPct()+'%';
  $('coin').innerHTML=`<i class="coin"></i>${COIN}`;
  [0,1].forEach(i=>{const w=wz(EQ[i]);$('eq'+i).style.cssText='padding:0;border:0;background:none';$('eq'+i).innerHTML=wzCard(w,WO[w.id].s)});
  $('ptm').innerHTML=`<span>プレイ時間</span> <span>今日 ${ptText(ptDay(new Date()))}</span> <span>今週 ${ptText(ptWeek())}</span>`;
@@ -87,8 +92,8 @@ $('g1').onclick=()=>openGacha('w');$('g2').onclick=()=>openGacha('c');$('g3').on
 $('go').onclick=()=>S.play==='s'?startSolo():openRoom();
 
 function drawSet(){$('kk').innerHTML=LN.map((n,i)=>`<button data-v="${i}">${n}</button>`).join('');seg('kk',S.k);seg('mo',S.mode);
- $('unote').innerHTML=`<b>もらえるコイン：${PAYT[S.k]}${rankOf(XP)>1?`（ランク${rankOf(XP)}で ${x1(coinX(rankOf(XP),0))}倍）`:''}</b><br>出る問題：`+active().map(u=>`${esc(u.n)}（${html(u.ex)}）`).join('、');
- $('lvbox').hidden=S.play!=='s';$('lv0').setAttribute('aria-pressed',S.lv===0);$('lvs').innerHTML=Array.from({length:10},(_,i)=>`<button data-v="${i+1}" style="flex:1 1 44px;padding:4px">${i+1}</button>`).join('');seg('lvs',S.lv);$('lvn').textContent=S.lv?`${S.lv>7?'勝つと ':''}コインが ${x1(coinX(rankOf(XP),S.lv,1))}倍${rankOf(XP)>1?'（ランクの分もふくむ）':''}`:'コインは レベル7と同じだけ もらえます。レベル8からは、勝つと もっとふえます'}
+ $('unote').innerHTML=`<b>もらえるコイン：${PAYT[S.k]}${rankOf(XP)>1?`（ランク${rankOf(XP)}で ${x1(coinX(rankOf(XP),0,0,CH[S.ch]))}倍）`:''}</b><br>出る問題：`+active().map(u=>`${esc(u.n)}（${html(u.ex)}）`).join('、');
+ $('lvbox').hidden=S.play!=='s';$('lv0').setAttribute('aria-pressed',S.lv===0);$('lvs').innerHTML=Array.from({length:10},(_,i)=>`<button data-v="${i+1}" style="flex:1 1 44px;padding:4px">${i+1}</button>`).join('');seg('lvs',S.lv);$('lvn').textContent=S.lv?`${S.lv>7?'勝つと ':''}コインが ${x1(coinX(rankOf(XP),S.lv,1,CH[S.ch]))}倍${rankOf(XP)>1?'（ランクの分もふくむ）':''}`:'コインは レベル7と同じだけ もらえます。レベル8からは、勝つと もっとふえます'}
 onSeg('kk',v=>{S.k=+v;drawSet()});onSeg('mo',v=>{S.mode=v;drawSet()});onSeg('lvs',v=>{S.lv=+v;drawSet()});$('lv0').onclick=()=>{S.lv=0;drawSet()};
 
 /* ===== 必殺技・ガチャ・着せかえ ===== */
@@ -101,10 +106,10 @@ $('wlist').onclick=e=>{const b=e.target.closest('[data-w]');if(!b)return;const i
 
 let GK='w';const COST=10,BACK=5;
 function openGacha(k){GK=k;$('gm').innerHTML='';$('gsay').textContent='';drawGacha();sheet('gacha')}
-function drawGacha(){$('gt').textContent={w:'必殺技ガチャ',c:'コスチュームガチャ',h:'キャラガチャ'}[GK];$('galc').hidden=GK!=='h';$('gc').innerHTML=`<i class="coin"></i>${COIN}まい`;const l=GK==='w'?WZ:COS,own=GK==='w'?WO:CO;
- $('gnote').textContent=GK==='h'?`${[3,2,1,0].map(r=>`${CRN[r]} ${CRATE[r]}％`).join('　')}。同じキャラが出たら、2体、3体とたまります。余ったキャラは錬成に使えます。キャラで強さは変わりません。　集めた数 ${GCH.filter(c=>HO[c.id]).length}／${GCH.length}`:`${RN[2]} ${RATE[2]}％　${RN[1]} ${RATE[1]}％　${RN[0]} ${RATE[0]}％。同じものが出ると合成され、そろうと進化します。いちばん上まで進化したものが出たら、コイン${BACK}まいになります。${GK==='c'?'コスチュームで強さは変わりません。':''}　集めた数 ${l.filter(x=>own[x.id]).length}／${l.length}`;
+function drawGacha(){$('gt').textContent={w:'必殺技ガチャ',c:'コスチュームガチャ',h:'キャラガチャ'}[GK];$('galc').hidden=GK!=='h';$('gc').innerHTML=`<i class="coin"></i>${COIN}まい`;const l=GK==='w'?WZ:GCOS,own=GK==='w'?WO:CO;
+ $('gnote').textContent=GK==='h'?`${[3,2,1,0].map(r=>`${CRN[r]} ${CRATE[r]}％`).join('　')}。同じキャラが出たら、2体、3体とたまります。余ったキャラは錬成に使えます。強さは変わりませんが、レア・SR・SSRのキャラで遊ぶと、もらえるコインが1.05倍・1.1倍・1.2倍になります。　集めた数 ${GCH.filter(c=>HO[c.id]).length}／${GCH.length}`:`${RN[2]} ${RATE[2]}％　${RN[1]} ${RATE[1]}％　${RN[0]} ${RATE[0]}％。同じものが出ると合成され、そろうと進化します。いちばん上まで進化したものが出たら、コイン${BACK}まいになります。${GK==='c'?'コスチュームで強さは変わりません。':''}　集めた数 ${l.filter(x=>own[x.id]).length}／${l.length}`;
  $('gp1').disabled=COIN<COST;$('gp10').disabled=COIN<COST*10}
-function roll(n){if(COIN<COST*n)return;COIN-=COST*n;if(GK==='h')return rollH(n);const l=GK==='w'?WZ:COS,own=GK==='w'?WO:CO,res=[];for(let i=0;i<n;i++){const g=gain(own,drawOne(l));if(g.kind==='max')COIN+=BACK;res.push(g)}save();
+function roll(n){if(COIN<COST*n)return;COIN-=COST*n;if(GK==='h')return rollH(n);const l=GK==='w'?WZ:GCOS,own=GK==='w'?WO:CO,res=[];for(let i=0;i<n;i++){const g=gain(own,drawOne(l));if(g.kind==='max')COIN+=BACK;res.push(g)}save();
  const say=g=>({new:'はじめて！',up:'進化した！',dup:`合成。あと${g.left}まいで進化`,max:`コイン${BACK}まい`})[g.kind],best=Math.max(...res.map(g=>g.c.r));
  $('gm').innerHTML=res.map((g,i)=>`<div class="r${g.c.r}" style="animation-delay:${i*.12}s">${GK==='w'?wzCard(g.c,g.s):`<canvas width="260" height="260"></canvas>${esc(g.c.n)}${'＋'.repeat(g.s-1)}<br><small>${RN[g.c.r]}・${TN[g.c.t]}</small>`}<em>${say(g)}</em></div>`).join('');
  if(GK==='c')[...$('gm').querySelectorAll('canvas')].forEach((c,i)=>thumb(c,CH[S.ch],false,[{id:res[i].c.id,s:res[i].s}]));
@@ -139,7 +144,7 @@ $('gp1').onclick=()=>roll(1);$('gp10').onclick=()=>roll(10);
 let ZT='ch';
 function drawZoo(){thumb($('zcv'),CH[S.ch],false,wear());$('ztab').innerHTML=[['ch','なかま'],...Object.entries(TN)].map(([k,n])=>`<button data-v="${k}" style="flex:1 1 90px">${n}</button>`).join('');seg('ztab',ZT);$('zalc').hidden=ZT!=='ch';
  if(ZT==='ch'){$('zlist').innerHTML=CH.map((c,i)=>`<button data-c="${i}" aria-pressed="${S.ch===i}" ${unlocked(i)?'':'disabled'}><canvas width="200" height="200"></canvas>${unlocked(i)?esc(c.n):'？？？'}<small>${c.id?`${CRN[c.r]}${HO[c.id]?`・${HO[c.id]}体`:'・ガチャ'}`:unlocked(i)?esc(c.k):`あと けいけんち${c.xp-XP}`}</small></button>`).join('');[...$('zlist').querySelectorAll('canvas')].forEach((c,i)=>thumb(c,CH[i],!unlocked(i)))}
- else{const l=COS.filter(c=>c.t===ZT);$('zlist').innerHTML=l.map(c=>{const o=CO[c.id];return`<button data-k="${c.id}" aria-pressed="${WEAR[ZT]===c.id}" ${o?'':'disabled'}><canvas width="200" height="200"></canvas>${o?esc(c.n)+'＋'.repeat(o.s-1):'？？？'}<small>${RN[c.r]}${o?'・'+progress(o,c.r):''}</small></button>`}).join('');[...$('zlist').querySelectorAll('canvas')].forEach((c,i)=>thumb(c,CH[S.ch],!CO[l[i].id],[{id:l[i].id,s:(CO[l[i].id]||{s:1}).s}]))}}
+ else{const l=COS.filter(c=>c.t===ZT);$('zlist').innerHTML=l.map(c=>{const o=CO[c.id];return`<button data-k="${c.id}" aria-pressed="${WEAR[ZT]===c.id}" ${o?'':'disabled'}><canvas width="200" height="200"></canvas>${o?esc(c.n)+'＋'.repeat(o.s-1):'？？？'}<small>${c.rk?`限定・ランク${c.rk}${o?'のごほうび':'で もらえる'}`:RN[c.r]+(o?'・'+progress(o,c.r):'')}</small></button>`}).join('');[...$('zlist').querySelectorAll('canvas')].forEach((c,i)=>thumb(c,CH[S.ch],!CO[l[i].id],[{id:l[i].id,s:(CO[l[i].id]||{s:1}).s}]))}}
 $('ztab').onclick=e=>{const b=e.target.closest('button');if(b){ZT=b.dataset.v;drawZoo()}};
 $('zlist').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.c){S.ch=+b.dataset.c;SE.full();save();thumb($('zcv'),CH[S.ch],false,wear());for(const x of $('zlist').children)x.setAttribute('aria-pressed',x===b);return}if(WEAR[ZT]===b.dataset.k)delete WEAR[ZT];else WEAR[ZT]=b.dataset.k;SE.full();save();drawZoo()};
 
@@ -223,7 +228,7 @@ $('usv').onclick=async()=>{const t=tkey();if(!t||!ED)return;const c=ED;$('usv').
 const TH=['番号','プレイ時間（分）','今週（分）','試合','といた問題','自分でできた','正答率','できるようになった','平均の時間（秒）','最後に送った日','問題'];
 /* 見本や動作確認のために、この端末を全部そろったデータにする。先生用コードが通ったあとだけおせる。記録と、問題の難しさ・最速などの成績は変えない */
 let fullSure=false;$('tf').onclick=()=>{if(!TR.cur)return;if(!fullSure){fullSure=true;$('tf').textContent='もう一度おすと、この端末のデータが変わります（元に戻せません）';return}fullSure=false;
- XP=Math.max(XP,...CH.filter(c=>!c.id).map(c=>c.xp));for(const c of GCH)HO[c.id]=Math.max(HO[c.id]||0,3);COIN=Math.max(COIN,9999);for(const w of WZ)WO[w.id]={s:3,c:0};for(const c of COS)CO[c.id]={s:3,c:0};save();drawHome();drawTea();$('tmsg').textContent='全部そろったデータにしました。「他の端末で開く」でパスキーを作ると、別の端末にもうつせます。'};
+ XP=Math.max(XP,...REW.map(c=>c.xp));for(const c of GCH)HO[c.id]=Math.max(HO[c.id]||0,3);COIN=Math.max(COIN,9999);for(const w of WZ)WO[w.id]={s:3,c:0};for(const c of COS)CO[c.id]={s:c.rk?1:3,c:0};save();drawHome();drawTea();$('tmsg').textContent='全部そろったデータにしました。「他の端末で開く」でパスキーを作ると、別の端末にもうつせます。'};
 function drawTea(){const c=TR.cur;drawUnits();$('tf').disabled=!c;if(!fullSure)$('tf').textContent='この端末を全部そろったデータにする';$('tc').textContent=c?c.k:'';$('tu').textContent=c?`${md(c.u*1000)}まで使えます。期間が終わると、この画面を開いたときに新しいコードに変わります。`:'先生用コードを入れて「読みこむ」をおすと、いまの学級コードが出ます。';seg('tper',PER);if(!sure)$('tm').textContent='新しい学級コードにする';
  $('ts').innerHTML=TR.cs.map(x=>`<option value="${esc(x.k)}"${x.k===TR.k?' selected':''}>${md(x.t*1000)}〜${md(x.u*1000)}（${esc(x.k)}）</option>`).join('')||'<option value="">--</option>';
  const l=tsum();$('tt').innerHTML=l.length?`<tr>${TH.map(h=>`<th>${h}</th>`).join('')}</tr>`+l.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join(''):'';$('tcsv').disabled=!l.length}
@@ -410,12 +415,12 @@ function finish(w,note=''){if(G.ph==='end')return;G.ph='end';G.endT=performance.
  if(k==='s'){if(!S.lv)store.set('af',clamp(AF()*(w?.94:1.25),.9,2.4));if(w){st.w++;const key=selKey()+'-'+S.lv,best=store.get('best',{});st.wl[key]=(st.wl[key]||0)+1;if(S.lv&&(!best[key]||time<best[key])){best[key]=Math.round(time);store.set('best',best);nb=`レベル${S.lv}の最速勝利の新記録！ ${mmss(time)}<br>`}}}
  else if(w===1)st[k==='v'?'v':'b']=(st[k==='v'?'v':'b']||0)+1;
  store.set('stats',st);
- const gx=G.ok*10+G.seen*5+G.can.length*15+G.maxc*3+(w===1?40+(k==='s'?S.lv*12:20):30),b0=XP,nw=CH.filter(c=>c.xp>b0&&c.xp<=b0+gx);XP+=gx;const cx=coinX(rankOf(b0),k==='s'?S.lv:0,w===1),cn=coinsOf(n,cur(),cx);COIN+=cn;save();
+ const gx=G.ok*10+G.seen*5+G.can.length*15+G.maxc*3+(w===1?40+(k==='s'?S.lv*12:20):30),b0=XP,nw=REW.filter(c=>c.xp>b0&&c.xp<=b0+gx);XP+=gx;grant();const cx=coinX(rankOf(b0),k==='s'?S.lv:0,w===1,CH[S.ch]),cn=coinsOf(n,cur(),cx);COIN+=cn;save();
  $('rt').textContent=k==='c'?(w===1?'ボスをたおした！':'タイムアップ！'):w===1?'かち！':w===2?'ひきわけ':'ナイスファイト！';if(note&&w===2)$('rt').textContent='おわり';
  $('rs').textContent=(note?note+'　':'')+(k==='s'?`${G.c.ch.n}（${lvName()}）との勝負`:k==='v'?`${G.c.ch.n}との対戦　のこり体力 ${Math.max(0,Math.ceil(G.hp))} 対 ${Math.max(0,Math.ceil(G.ehp))}`:`${G.mates.length+1}人で協力　ボスの体力 のこり${clamp(Math.ceil(100*G.ehp/G.emax),0,100)}%`)+'　'+setName();
  $('rst').innerHTML=tiles([['といた問題',n+'問'],['できるようになった',G.can.length+'問'],['最高連続正解',G.maxc+'問'],[cx!==1?`コイン（${x1(cx)}倍）`:'コイン','＋'+cn+'まい'],...(k==='c'?[['みんなで といた',n+(G.others||[]).reduce((a,o)=>a+o.n,0)+'問']]:[])]);
- $('rgw').innerHTML=nb+grew();$('rxp').textContent=`けいけんち ＋${gx}`;$('rxb').style.width=xpPct()+'%';const nx=nextUnlock();$('rxn').textContent=nx?`つぎのなかままで あと${nx.xp-XP}`:'なかまが ぜんぶ そろいました';
- $('unl').hidden=!nw.length;if(nw.length){$('unl').innerHTML=`<canvas width="260" height="260" style="width:130px;height:130px"></canvas><br>「${esc(nw[nw.length-1].n)}」が なかまになった！${nw.length>1?`（ほか${nw.length-1}体）`:''}`;thumb($('unl').firstChild,nw[nw.length-1]);setTimeout(SE.up,900)}
+ $('rgw').innerHTML=nb+grew();$('rxp').textContent=`けいけんち ＋${gx}`;$('rxb').style.width=xpPct()+'%';const nx=nextUnlock();$('rxn').textContent=nxText(nx);
+ $('unl').hidden=!nw.length;if(nw.length){const u=nw[nw.length-1];$('unl').innerHTML=`<canvas width="260" height="260" style="width:130px;height:130px"></canvas><br>${u.rk?`ランク${u.rk}のごほうび「${esc(u.n)}」を もらった！`:`「${esc(u.n)}」が なかまになった！`}${nw.length>1?`（ほか${nw.length-1}つ）`:''}`;u.rk?thumb($('unl').firstChild,CH[S.ch],false,[{id:u.id,s:1}]):thumb($('unl').firstChild,u);setTimeout(SE.up,900)}
  $('rsent').textContent='';
  if(n){const av=G.times.length?G.times.reduce((a,b)=>a+b,0)/G.times.length:0;LOG=[...LOG,{i:rid(),t:Math.round(Date.now()/1000),m:k,u:setName(),w,n:Math.min(500,n),o:Math.min(500,G.ok),x:Math.min(999,G.ng),c:Math.min(500,G.can.length),av:Math.min(999,Math.round(av*10)/10)}].slice(-LOGMAX);store.set('log',LOG)}
  const g0=G;setTimeout(()=>{if(G!==g0)return;hideBattle();page('res');$('again').focus()},calm?200:1500)}
@@ -471,5 +476,5 @@ function draw(dt){g.save();if(shake>0){if(!calm)g.translate((Math.random()-.5)*1
   G.fx=G.fx.filter(f=>(f.t+=dt)<1);for(const f of G.fx){g.save();g.globalAlpha=1-f.t;g.font=`400 ${Math.max(24,H*.07)}px "Dela Gothic One",sans-serif`;g.textAlign='center';g.lineWidth=7;g.strokeStyle=INK;g.fillStyle=f.c;g.strokeText(f.v,f.x,f.y-f.t*50);g.fillText(f.v,f.x,f.y-f.t*50);g.restore()}}
  parts=parts.filter(p=>(p.l-=dt)>0);for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=600*dt;g.save();g.translate(p.x,p.y);g.rotate(p.a+T*5);g.globalAlpha=Math.min(1,p.l*3);g.fillStyle=p.c;g.fillRect(-p.r/2,-p.r/2,p.r,p.r*.7);g.restore()}g.restore()}
 
-if(!CH[S.ch]||!unlocked(S.ch))S.ch=0;EQ=EQ.filter(id=>WO[id]);if(EQ.length<2)EQ=['a0','h0'];
+grant();if(!CH[S.ch]||!unlocked(S.ch))S.ch=0;EQ=EQ.filter(id=>WO[id]);if(EQ.length<2)EQ=['a0','h0'];
 page('home');const route=()=>{if(location.hash==='#sensei'&&!G)openTea()};route();addEventListener('hashchange',route);requestAnimationFrame(frame);

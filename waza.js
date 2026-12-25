@@ -11,7 +11,9 @@ const rankX=rk=>1+1.5*(Math.min(40,rk)-1)/39;
 /** コンピューターのレベルの倍率：レベル7が1倍。8〜10は勝つと0.1倍ずつふえる（負けたら1倍）。6から下は0.05倍ずつへる（勝っても負けても）。
  * 0は「じぶんに合わせる」と、友達と遊ぶとき */
 const lvX=(lv,win)=>!lv?1:lv>7?win?1+(lv-7)*.1:1:1-(7-lv)*.05;
-const coinX=(rk,lv,win)=>Math.round(rankX(rk)*lvX(lv,win)*100)/100;
+/** 使っているキャラの倍率：キャラガチャのノーマル・レア・SR・SSR の順。けいけんちで仲間になるキャラは1倍 */
+const CHX=[1,1.05,1.1,1.2],chX=c=>CHX[c.r||0];
+const coinX=(rk,lv,win,c={})=>Math.round(rankX(rk)*lvX(lv,win)*chX(c)*100)/100;
 /** もらえるコイン。n：といた問題、k：モード */
 const coinsOf=(n,k,x)=>Math.ceil(Math.round(n*PAY[k]*x*100)/100);
 const KN={a:'こうげき',h:'かいふく',b:'パワーアップ',d:'よわらせる'},KC={a:'#ff3b30',h:'#1fa55a',b:'#ff8a1f',d:'#7a3fe0'};
