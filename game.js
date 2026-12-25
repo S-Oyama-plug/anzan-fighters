@@ -269,7 +269,7 @@ const say=(t,s=1)=>{$('msg').innerHTML=t;G.mt=s};
 function nextQ(){G.n++;const i=G.redo.findIndex(x=>x.at<=G.n);let q,unit;
  if(i>=0){const x=G.redo.splice(i,1)[0];q=x.q;unit=x.u;q.redo=(q.redo||0)+1}
  else{unit=pickUnit();q=makeQ(unit);if(q.q===G.last)q=makeQ(unit)}
- q.d=unit.d;q.u=unit;q.help=0;q.due=0;q.mis=0;G.fr=performance.now();G.lt=0;G.last=q.q;G.q=q;buf='';drawAns();$('ans').className='';$('hintb').disabled=false;$('hintb').textContent='ヒントを見る';drawCard();
+ q.d=unit.d;q.u=unit;q.help=0;q.due=0;q.mis=0;q.ng=0;G.fr=performance.now();G.last=q.q;G.q=q;buf='';drawAns();$('ans').className='';$('hintb').disabled=false;$('hintb').textContent='ヒントを見る';drawCard();
  if(S.mode==='ch')$('cho').innerHTML=choicesFor(q).map(s=>`<button data-v="${esc(s)}">${html(s)}</button>`).join('');
  G.ph='q';G.qt=G.now;if(G.kind==='s')planCpu(1)}
 function drawCard(){const c=$('card'),q=G.q,sho=q.help>=2;c.className=q.word?'word':'';
@@ -289,17 +289,19 @@ $('hintb').onclick=()=>{if(live())helpUp();$('hintb').blur()};
 function redoLater(){const q=G.q;if((q.redo||0)<2&&!G.redo.some(x=>x.q===q))G.redo.push({q,u:q.u,at:G.n+3})}
 function submit(s){if(!s)return;const r=judge(G.q.a,s);if(r==='ok')return right();if(r!=='ng')return say(`<small>${esc(r.hint)}</small>`,1.4);wrong()}
 /* ===== 連打の見はり =====
- * 点数で判定する。おせるようになってから1秒たたないうちのまちがい：2点、まちがえて待っている間に4回以上おす：1回1点（1問で3点まで）、
- * 1回で正解すると1点へる。SPAM点になったら連打とみなす。点数は勝負ごとに0から。
+ * 点数で判定する。問題が出てから1秒たたないうちに、1回目の答えをまちがえる：2点。
+ * 数字を入れるときは、同じ問題の3回目から後のまちがいも、おせるようになって1秒以内なら2点（打ちまちがいの直しは数えない）。
+ * 4つからえらぶときの2回目の答えと、待っている間にさわった分は数えない（待つ間に考えて、すぐ答える子がいるため）。
+ * 1回で正解するか、2秒以上考えてまちがえると、1点へる。SPAM点になったら連打とみなす。点数は勝負ごとに0から。
  * 見つかったら、そのバトルはその場で終わり（コインとけいけんちはなし。対戦・協力では部屋から抜ける）。
  * その日の TAKE-1 回目までは警告だけ。TAKE 回目からは毎回、持っているコインの90％を没収する。
  * 時間は実際の時計ではかる（動きの遅い端末で、考えた子を連打とまちがえないように） */
-const SPAM=6,TAKE=4;
-function fastNg(){const t=performance.now();if(t-G.fr<1000)spam(2);G.fr=t+600;G.lt=0}
+const SPAM=8,TAKE=4;
+function fastNg(){const t=performance.now(),dt=t-G.fr,n=++G.q.ng;if(n===1&&dt>=2000)G.sp=Math.max(0,(G.sp||0)-1);else if(dt<1000&&(n===1||S.mode!=='ch'&&n>2))spam(2);G.fr=t+600}
 function spam(n){G.sp=(G.sp||0)+n;if(G.sp>=SPAM&&!G.out){G.out=1;const g=G;setTimeout(()=>{if(G===g&&G.ph!=='end')spamOut()},0)}}
 function spamOut(){const n=NET;
  if(n&&G.kind==='v'){const d={td:Math.round(G.td*10)/10,got:Math.round(G.got*10)/10,hp:0,n:G.ok+G.seen,sk:G.sk,w:'',fin:2},f=i=>api({a:'rpl',k:n.k,p:PID,g:n.g,d}).then(r=>{if(!r.ok&&r.err!=='none'&&r.err!=='out')throw 0}).catch(()=>{if(i)setTimeout(f,1500,i-1)});setTimeout(f,n.busy?1500:0,3)} // 相手がすぐ勝ちになるように、負けを伝える
- goHome();const o0=store.get('ren',null),n0=(o0&&o0.d===today()?o0.n:0)+1,w=n0>=TAKE,b=COIN;store.set('ren',{d:today(),n:n0});
+ goHome();const o0=store.get('ren2',null),n0=(o0&&o0.d===today()?o0.n:0)+1,w=n0>=TAKE,b=COIN;store.set('ren2',{d:today(),n:n0});
  if(w){COIN=Math.floor(b*.1);save()}
  $('rent').textContent=w?'コインを没収しました':'連打していませんか？';
  $('renm').innerHTML=w?`問題を見ないで、ボタンをおし続けていました。<br>持っているコインの90％を没収（ぼっしゅう）しました。<b class="t" style="display:block;font-size:26px;color:var(--y)">${b}まい → ${COIN}まい</b>`:`問題を見ないで、ボタンをおし続けているようです。よく考えて答えましょう。<br>今日の警告は<b class="t">${n0}回目</b>です。${n0===TAKE-1?'次に見つかると':`${TAKE}回目になると`}、持っているコインの<b class="t">90％を没収（ぼっしゅう）</b>します。`;$('renm').innerHTML+='<br>バトルはここで終わりです。このバトルのコインとけいけんちはもらえません。';
@@ -309,7 +311,7 @@ $('renb').onclick=()=>{$('ren').hidden=true};
 /* 4つから えらぶ：当てずっぽうの連打が得にならないようにする。
  * 1回まちがえると WAIT 秒えらべない。2回目で当たっても、こうげきは半分。2回まちがえたら、答えを見せて次の問題へ（こうげきなし、といた数にも入れない） */
 const WAIT=3;
-function choose(b){if(G&&G.ph==='q'&&G.q.mis&&G.lock>G.now&&++G.lt>3&&G.lt<7)spam(1);if(!live()||G.now-G.qt<.4)return;if(judge(G.q.a,b.dataset.v)==='ok')return right();b.disabled=true;b.classList.add('off');if(++G.q.mis>1)return giveUp();wrong();G.lock=G.now+WAIT;G.fr+=(WAIT-.6)*1000;waitTick()}
+function choose(b){if(!live()||G.now-G.qt<.4)return;if(judge(G.q.a,b.dataset.v)==='ok')return right();b.disabled=true;b.classList.add('off');if(++G.q.mis>1)return giveUp();wrong();G.lock=G.now+WAIT;waitTick()}
 function giveUp(){fastNg();const q=G.q;G.ng++;G.combo=0;SE.ng();learned(q.u,false,G.now-G.qt);redoLater();for(const b of $('cho').children)b.disabled=true;$('hintb').disabled=true;$('hintb').textContent='次の問題へ進みます';
  $('card').innerHTML=html(q.q)+(q.word?'　':'＝')+`<span style="color:var(--red)">${html(txt(q.a))}</span><span class="hint">${html(HINT[q.u.id](q))}</span>`;G.ph='next';G.nx=G.now+2.5;bars()}
 function waitTick(){const c=$('cho'),n=G.ph==='q'&&G.q.mis?Math.ceil(G.lock-G.now):0;if(n>0){const t=`よく考えて えらびなおそう ${n}`;if(c.dataset.w!==t)c.dataset.w=t}else if(c.dataset.w)delete c.dataset.w}
