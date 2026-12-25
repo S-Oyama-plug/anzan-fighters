@@ -267,17 +267,17 @@ function submit(s){if(!s)return;const r=judge(G.q.a,s);if(r==='ok')return right(
  * 点数で判定する。おせるようになってから1秒たたないうちのまちがい：2点、まちがえて待っている間に4回以上おす：1回1点（1問で3点まで）、
  * 1回で正解すると1点へる。SPAM点になったら連打とみなす。点数は勝負ごとに0から。
  * 見つかったら、そのバトルはその場で終わり（コインとけいけんちはなし。対戦・協力では部屋から抜ける）。
- * その日の1回目は警告だけ。同じ日にもう一度見つかったら、持っているコインの90％を没収する。
+ * その日の TAKE-1 回目までは警告だけ。TAKE 回目からは毎回、持っているコインの90％を没収する。
  * 時間は実際の時計ではかる（動きの遅い端末で、考えた子を連打とまちがえないように） */
-const SPAM=6;
+const SPAM=6,TAKE=4;
 function fastNg(){const t=performance.now();if(t-G.fr<1000)spam(2);G.fr=t+600;G.lt=0}
 function spam(n){G.sp=(G.sp||0)+n;if(G.sp>=SPAM&&!G.out){G.out=1;const g=G;setTimeout(()=>{if(G===g&&G.ph!=='end')spamOut()},0)}}
 function spamOut(){const n=NET;
  if(n&&G.kind==='v'){const d={td:Math.round(G.td*10)/10,got:Math.round(G.got*10)/10,hp:0,n:G.ok+G.seen,sk:G.sk,w:'',fin:2},f=i=>api({a:'rpl',k:n.k,p:PID,g:n.g,d}).then(r=>{if(!r.ok&&r.err!=='none'&&r.err!=='out')throw 0}).catch(()=>{if(i)setTimeout(f,1500,i-1)});setTimeout(f,n.busy?1500:0,3)} // 相手がすぐ勝ちになるように、負けを伝える
- goHome();const w=store.get('ren',null)===today(),b=COIN;store.set('ren',today());
+ goHome();const o0=store.get('ren',null),n0=(o0&&o0.d===today()?o0.n:0)+1,w=n0>=TAKE,b=COIN;store.set('ren',{d:today(),n:n0});
  if(w){COIN=Math.floor(b*.1);save()}
  $('rent').textContent=w?'コインを没収しました':'連打していませんか？';
- $('renm').innerHTML=w?`問題を見ないで、ボタンをおし続けていました。<br>持っているコインの90％を没収（ぼっしゅう）しました。<b class="t" style="display:block;font-size:26px;color:var(--y)">${b}まい → ${COIN}まい</b>`:`問題を見ないで、ボタンをおし続けているようです。よく考えて答えましょう。<br>今日もう一度見つかると、持っているコインの<b class="t">90％を没収（ぼっしゅう）</b>します。`;$('renm').innerHTML+='<br>バトルはここで終わりです。このバトルのコインとけいけんちはもらえません。';
+ $('renm').innerHTML=w?`問題を見ないで、ボタンをおし続けていました。<br>持っているコインの90％を没収（ぼっしゅう）しました。<b class="t" style="display:block;font-size:26px;color:var(--y)">${b}まい → ${COIN}まい</b>`:`問題を見ないで、ボタンをおし続けているようです。よく考えて答えましょう。<br>今日の警告は<b class="t">${n0}回目</b>です。${n0===TAKE-1?'次に見つかると':`${TAKE}回目になると`}、持っているコインの<b class="t">90％を没収（ぼっしゅう）</b>します。`;$('renm').innerHTML+='<br>バトルはここで終わりです。このバトルのコインとけいけんちはもらえません。';
  drawHome();$('ren').hidden=false;SE.lose();const o=$('renb');o.disabled=true;let k=3;const f=()=>{o.textContent=k?`わかりました（${k}）`:'わかりました';o.disabled=k>0;if(k--)setTimeout(f,1000)};f()}
 $('renb').onclick=()=>{$('ren').hidden=true};
 
