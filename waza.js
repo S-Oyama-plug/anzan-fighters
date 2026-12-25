@@ -30,8 +30,12 @@ const ICO={a:'M13 2 4 14h6l-1 8 9-12h-6z',h:'M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2
 const wzIcon=w=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[w.k]}" fill="#fff" stroke="#17131f" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
 const wzCard=(w,s,extra='')=>`<span class="wz r${w.r}" style="--c:${KC[w.k]}">${wzIcon(w)}<b>${w.n}${s>1?'＋'.repeat(s-1):''}</b><small>${RN[w.r]}・${KN[w.k]}</small>${extra}</span>`;
 
-/** レア度は 73・25・2％。同じレア度の中では、どれも同じ確率 */
-function drawOne(list){const x=Math.random()*100,r=x<RATE[2]?2:x<RATE[2]+RATE[1]?1:0,l=list.filter(c=>c.r===r);return l[Math.floor(Math.random()*l.length)]}
+/* キャラガチャの出現率（ノーマル・レア・SR・SSR） */
+const CRATE=[72.5,25,2,.5];
+/* 錬成：余ったキャラ n 体で、p％の確率で1つ上のレア度のキャラが1体出る。0ノーマル→レア　1レア→SR　2SR→SSR */
+const ALC=[{n:10,p:40},{n:8,p:20},{n:5,p:15}];
+/** 出現率のとおりにレア度を決めて1つ引く。同じレア度の中では、どれも同じ確率 */
+function drawOne(list,rate=RATE){let x=Math.random()*100,r=rate.length-1;while(r>0&&(x-=rate[r])>=0)r--;const l=list.filter(c=>c.r===r);return l[Math.floor(Math.random()*l.length)]}
 /** 手に入れる。重複は合成され、枚数がそろうと進化する。own：{id:{s:段階,c:たまっている枚数}} */
 function gain(own,c){const o=own[c.id];if(!o){own[c.id]={s:1,c:0};return{c,s:1,kind:'new'}}
  if(o.s>=3)return{c,s:3,kind:'max'};

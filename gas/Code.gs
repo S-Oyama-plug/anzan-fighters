@@ -19,7 +19,7 @@
  */
 
 /** この受け取り口の版。変えたら数を上げて、新しいバージョンでデプロイし直す */
-const VERSION = 8;
+const VERSION = 9;
 
 const SH_CONF = '設定', SH_CODE = '記録コード', SH_REC = '記録';
 const C_HEAD = ['記録コード', '作成日時', 'メモ', '期限'];
@@ -263,7 +263,7 @@ function pkey_(k, m, i) { return 'P' + k + '_' + m.g + '_' + i; }
 /** 見た目（キャラクターの番号とコスチューム）だけを受け取る。名前は受け取らない */
 function look_(p) {
   p = p || {};
-  return { f: int_(p.f, 0, 30) ? p.f : 0, c: (Array.isArray(p.c) ? p.c : []).slice(0, 4).filter(function (x) { return x && /^[a-z]\d$/.test(x.id) && int_(x.s, 1, 3); }).map(function (x) { return { id: x.id, s: x.s }; }) };
+  return { f: int_(p.f, 0, 200) ? p.f : 0, c: (Array.isArray(p.c) ? p.c : []).slice(0, 4).filter(function (x) { return x && /^[a-z]\d$/.test(x.id) && int_(x.s, 1, 3); }).map(function (x) { return { id: x.id, s: x.s }; }) };
 }
 function pid_(q) { return /^[0-9a-z]{6,24}$/.test(q.p) ? q.p : null; }
 

@@ -1,4 +1,4 @@
-/* キャラクターとコスチュームの絵 */
+/* キャラクターとコスチュームの絵（ガチャのキャラは chara2.js） */
 /* ===== ファイター ===== */
 const CH=[
 {n:'ミケマル',k:'ねこにんじゃ',c:'#ff9b3d',b:'#fff1dc',ear:'cat',acc:'band',ac:'#e53950',mouth:'cat',tail:'cat',fx:'#ff4f8b',mv:'ネコぎりスラッシュ',xp:0},
@@ -23,10 +23,15 @@ function drawF(g,ch,T,silhouette,cs=[]){
  const el=(x,y,a,b,c,w=.06,r=0)=>{g.beginPath();g.ellipse(x,y,a,b,r,0,7);if(c){g.fillStyle=c;g.fill()}st(w)};
  const po=(c,p,w=.06)=>{g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();if(c){g.fillStyle=c;g.fill()}st(w)};
  const cv=(c,w,pts)=>{g.beginPath();g.moveTo(...pts[0]);g.quadraticCurveTo(...pts[1],...pts[2]);g.lineCap='round';g.lineWidth=w+.12;g.strokeStyle=INK;g.stroke();g.lineWidth=w;g.strokeStyle=c;g.stroke()};
- const fl=Math.sin(T*6)*.05;
+ const fl=Math.sin(T*6)*.05,L=ch.l||C;
+ const headP=()=>{g.beginPath();if(ch.hs==='tri'){g.moveTo(-.16,-.98);g.quadraticCurveTo(0,-1.16,.16,-.98);g.lineTo(.68,-.12);g.quadraticCurveTo(.8,.24,.46,.28);g.lineTo(-.46,.28);g.quadraticCurveTo(-.8,.24,-.68,-.12);g.closePath()}else g.ellipse(0,-.3,.64,.58,0,0,7)};
+ const clip=(p,f)=>{g.save();p();g.clip();f();g.restore()};
+ const h={g,el,po,cv,st,T,fl,C,B,clipH:f=>clip(headP,f),clipB:f=>clip(()=>{g.beginPath();g.ellipse(0,.45,.48,.44,0,0,7)},f)};
  g.save();
+ if(ch.au){const G=ch.au.map(c=>{const q=g.createRadialGradient(0,-.1,.5,0,-.1,1.62);q.addColorStop(0,c);q.addColorStop(1,c+'00');return q});for(let i=0;i<12;i++){const a=T*.4+i*Math.PI/6,q=1.62;g.beginPath();g.moveTo(0,-.1);g.lineTo(Math.cos(a-.13)*q,-.1+Math.sin(a-.13)*q);g.lineTo(Math.cos(a+.13)*q,-.1+Math.sin(a+.13)*q);g.closePath();g.globalAlpha=.6+.2*Math.sin(T*3+i);g.fillStyle=G[i%2];g.fill()}g.globalAlpha=1}
  /* うしろ */
  cos.forEach(x=>{if(x.c.back)x.c.back({g,el,po,cv,st,T,fl,s:x.s})});
+ if(ch.bk)ch.bk(h);
  if(ch.acc==='flame'){for(let i=0;i<7;i++){const a=-Math.PI*.95+i*Math.PI*.15,r=1.15+Math.sin(T*8+i)*.1;po(i%2?'#ffd23f':'#ff8a1f',[[Math.cos(a-.2)*.6,Math.sin(a-.2)*.6+.1],[Math.cos(a)*r,Math.sin(a)*r+.1],[Math.cos(a+.2)*.6,Math.sin(a+.2)*.6+.1]],0)}}
  if(ch.acc==='wings'){for(const s of[-1,1]){g.save();g.translate(-.25,.15);g.scale(1,1+s*0);po(ch.ac,[[0,0],[-.85,-.65+fl],[-.7,-.2],[-.95,-.05+fl],[-.55,.15],[-.7,.35],[-.1,.3]]);g.restore();break}}
  if(ch.tail==='cat')cv(C,.16,[[-.42,.62],[-.95,.55],[-.85,-.05+fl]]);
@@ -34,13 +39,14 @@ function drawF(g,ch,T,silhouette,cs=[]){
  if(ch.tail==='dragon'){cv(C,.2,[[-.4,.65],[-.9,.8],[-1.05,.35+fl]]);po(ch.ac,[[-1.12,.3+fl],[-1.0,.12+fl],[-.95,.38+fl]],.04)}
  if(ch.tail==='wolf')el(-.72,.45,.42,.17,C,.06,-.6+fl);
  /* あし */
- if(!ch.ghost){el(-.24,.9,.2,.12,C);el(.26,.9,.2,.12,C)}
+ if(!ch.ghost&&ch.legs!==0){el(-.24,.9,.2,.12,L);el(.26,.9,.2,.12,L)}
  /* からだ */
  if(ch.ghost){g.beginPath();g.moveTo(-.55,.2);g.lineTo(-.55,.75);for(let i=0;i<4;i++){const x=-.55+i*.275;g.quadraticCurveTo(x+.07,.95+Math.sin(T*5+i)*.05,x+.14,.78);g.quadraticCurveTo(x+.2,.95-Math.sin(T*5+i)*.05,x+.275,.75)}g.lineTo(.55,.2);g.closePath();g.fillStyle=C;g.fill();st()}
- else el(0,.45,.5,.46,C);
- el(.08,.5,.3,.3,B,0);
+ else if(!ch.noB)el(0,.45,.5,.46,C);
+ if(!ch.noB)el(.08,.5,.3,.3,B,0);
+ if(ch.bd)ch.bd(h);
  /* うで */
- el(-.48,.42,.15,.15,C);
+ if(ch.arms!==0)el(-.48,.42,.15,.15,L);
  /* みみ・つの */
  const e=ch.ear;
  if(e==='cat'){po(C,[[-.55,-.5],[-.45,-1.08],[-.12,-.82]]);po(C,[[.14,-.84],[.46,-1.08],[.58,-.5]]);po('#ff9fb6',[[-.46,-.62],[-.42,-.93],[-.24,-.8]],0);po('#ff9fb6',[[.26,-.8],[.44,-.93],[.48,-.62]],0)}
@@ -54,8 +60,10 @@ function drawF(g,ch,T,silhouette,cs=[]){
  if(e==='antenna'){g.beginPath();g.moveTo(.1,-.88);g.lineTo(.2,-1.25);g.lineWidth=.06;g.strokeStyle=INK;g.stroke();el(.2,-1.3,.09,.09,ch.ac)}
  if(e==='crest')for(let i=0;i<3;i++)po(i===1?'#ffd23f':C,[[-.15+i*.15,-.86],[-.25+i*.2,-1.3+(i===1?-.1:0)+fl],[.0+i*.15,-.86]]);
  if(ch.acc==='mane'){const cs=['#ff5d8f','#ffb21f','#ffe14f','#4fd27a','#4fb2ff','#9a6bff'];cs.forEach((c,i)=>el(-.5+i*.02,-.5+i*.17,.2,.14,c,.04,-.4))}
+ if(ch.hd)ch.hd(h);
  /* あたま */
- el(0,-.3,.66,.6,C);
+ if(ch.hs){headP();g.fillStyle=C;g.fill();st()}else el(0,-.3,.66,.6,C);
+ if(ch.fc)ch.fc(h);
  if(ch.acc==='helmet'){g.save();g.beginPath();g.ellipse(0,-.3,.63,.57,0,0,7);g.clip();g.fillStyle=ch.ac;g.fillRect(-.7,-.95,1.4,.38);g.fillRect(.02,-.6,.1,.3);g.restore();po('#e53950',[[-.1,-.88],[-.45,-1.25+fl],[.15,-.9]],.05)}
  if(ch.acc==='band'){g.save();g.beginPath();g.ellipse(0,-.3,.63,.57,0,0,7);g.clip();g.fillStyle=ch.ac;g.fillRect(-.7,-.66,1.4,.15);g.restore();po(ch.ac,[[-.6,-.6],[-.98,-.72+fl],[-.92,-.5+fl]],.05);po(ch.ac,[[-.6,-.56],[-.95,-.35-fl],[-.82,-.3-fl]],.05)}
  if(ch.ear==='fin'||ch.ear==='horn2'||ch.tail==='fish'){el(.18,-.05,.36,.2,B,0)}
@@ -73,12 +81,14 @@ function drawF(g,ch,T,silhouette,cs=[]){
  if(m==='teeth'){po(INK,[[.08,-.12],[.5,-.12],[.4,0],[.16,0]],.03);for(let i=0;i<3;i++)po('#fff',[[.12+i*.12,-.12],[.22+i*.12,-.12],[.17+i*.12,-.05]],0)}
  if(m==='beak')po('#ffb21f',[[.45,-.24],[.82,-.15],[.45,-.06]]);
  /* まえの飾り */
+ if(ch.hat&&!cos.some(x=>x.c.t==='head'))ch.hat(h);
+ if(ch.fr)ch.fr(h);
  if(ch.acc==='crown')po(ch.ac,[[-.32,-.78],[-.36,-1.12],[-.18,-.95],[0,-1.18],[.18,-.95],[.36,-1.12],[.32,-.78]]);
  if(ch.acc==='star'){const s=[];for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?.07:.17;s.push([.16+Math.cos(a)*r,-.68+Math.sin(a)*r])}po(ch.ac,s,.04)}
  if(ch.acc==='bolt')po(ch.ac,[[.12,-.82],[.0,-.62],[.1,-.62],[.02,-.45],[.24,-.68],[.13,-.68],[.22,-.82]],.04);
  cos.forEach(x=>{if(x.c.draw)x.c.draw({g,el,po,cv,st,T,fl,s:x.s})});
  /* まえのうで */
- el(.55,.36,.15,.15,C);
+ if(ch.arms!==0)el(.55,.36,.15,.15,L);
  cos.forEach(x=>{if(x.s>1)for(let i=0;i<x.s*2;i++){const a=T*1.3+i*2.4,k=.05+.05*Math.abs(Math.sin(T*3+i)),X=x.c.at[0]+Math.cos(a)*.42,Y=x.c.at[1]+Math.sin(a*1.3)*.3;po(x.s>2?'#ffd23f':'#fff',[[X,Y-k*2],[X+k*.5,Y-k*.5],[X+k*2,Y],[X+k*.5,Y+k*.5],[X,Y+k*2],[X-k*.5,Y+k*.5],[X-k*2,Y],[X-k*.5,Y-k*.5]],.02)}});
  if(silhouette){g.globalCompositeOperation='source-atop';g.fillStyle='#2b2355';g.fillRect(-2,-2,4,4)}
  g.restore();

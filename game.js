@@ -11,11 +11,11 @@ const S=Object.assign({k:0,lv:0,mode:'pad',ch:0,snd:true,play:'s',tl:180,bl:2},s
 if(!S.v2){S.v2=1;S.lv=0}
 if(!LN[S.k])S.k=0;if(!LN[S.rq])S.rq=S.k;for(const k of['g','md','am'])delete S[k];if(!['s','v','c'].includes(S.play))S.play='s';
 let XP=store.get('xp',0),COIN=store.get('coin',30);
-const WO=store.get('wz',{a0:{s:1,c:0},h0:{s:1,c:0}}),CO=store.get('cos',{});
+const WO=store.get('wz',{a0:{s:1,c:0},h0:{s:1,c:0}}),CO=store.get('cos',{}),HO=store.get('chr',{});
 let EQ=store.get('eq',['a0','h0']),WEAR=store.get('wear',{});
-const save=()=>{store.set('set',S);store.set('xp',XP);store.set('coin',COIN);store.set('wz',WO);store.set('cos',CO);store.set('eq',EQ);store.set('wear',WEAR)};
+const save=()=>{store.set('set',S);store.set('xp',XP);store.set('coin',COIN);store.set('wz',WO);store.set('cos',CO);store.set('chr',HO);store.set('eq',EQ);store.set('wear',WEAR)};
 const wz=id=>WZ.find(w=>w.id===id),wear=()=>Object.values(WEAR).filter(id=>CO[id]).map(id=>({id,s:CO[id].s}));
-const unlocked=i=>XP>=CH[i].xp,rankOf=x=>Math.floor(Math.sqrt(x/40))+1,nextUnlock=()=>CH.find(c=>c.xp>XP);
+const unlocked=i=>CH[i].id?HO[CH[i].id]>0:XP>=CH[i].xp,rankOf=x=>Math.floor(Math.sqrt(x/40))+1,nextUnlock=()=>CH.find(c=>c.xp>XP);
 const xpPct=()=>{const nx=nextUnlock(),p=[...CH].reverse().find(c=>c.xp<=XP).xp;return nx?100*(XP-p)/(nx.xp-p):100};
 /* CFG：初級・中級・上級の単元。先生用の画面で決めたもの（前に読みこんだ分を端末に残しておく）。なければ最初の設定 */
 let CFG=store.get('cfg',null);if(!okCfg(CFG))CFG=DEF;
@@ -64,7 +64,7 @@ let ac;function tone(f,d=.12,type='square',to=f,v=.06,at=0){if(!S.snd)return;try
 const SE={hit(){tone(900,.12,'sawtooth',200);tone(120,.3,'triangle',50,.2,.06)},big(){tone(500,.4,'sawtooth',1500,.08);tone(90,.5,'triangle',40,.25,.15)},ng(){tone(220,.22,'square',140)},ouch(){tone(300,.3,'square',80,.07)},count(){tone(660,.1,'triangle')},go(){tone(990,.3,'triangle',1320,.1)},win(){[523,659,784,1047,784,1047].forEach((f,i)=>tone(f,.18,'triangle',f,.12,i*.14))},lose(){[392,494,587].forEach((f,i)=>tone(f,.25,'triangle',f,.1,i*.2))},key(){tone(700,.03,'square',700,.02)},full(){[784,988].forEach((f,i)=>tone(f,.12,'triangle',f,.09,i*.09))},up(){[784,988,1175,1568].forEach((f,i)=>tone(f,.16,'square',f,.06,i*.1))}};
 
 /* ===== 画面の切りかえ ===== */
-const SHEETS=['sset','skill','gacha','zoo','log','opt','cls','qr','room','tea'],PAGES=['home','lob','res'];
+const SHEETS=['sset','skill','gacha','alc','zoo','log','opt','cls','qr','room','tea'],PAGES=['home','lob','res'];
 function page(id){for(const i of PAGES)$(i).hidden=i!==id;for(const i of SHEETS)$(i).hidden=true;$('stop').hidden=true;if(id==='home'){QS=null;loadCfg();drawHome()}}
 function sheet(id){for(const i of SHEETS)$(i).hidden=i!==id;if(!id)drawHome()}
 document.addEventListener('click',e=>{if(e.target.closest('[data-x]')){if(location.hash)history.replaceState(null,'',location.pathname+location.search);sheet(null)}});
@@ -83,7 +83,7 @@ $('modes').onclick=e=>{const b=e.target.closest('button');if(b){S.play=b.dataset
 $('setb').onclick=()=>{drawSet();sheet('sset')};$('optb').onclick=()=>{drawOpt();sheet('opt')};$('recb').onclick=()=>{drawRec();sheet('cls')};
 $('qrb').onclick=()=>sheet('qr');
 $('eq0').onclick=()=>{SLOT=0;drawSkill();sheet('skill')};$('eq1').onclick=()=>{SLOT=1;drawSkill();sheet('skill')};
-$('g1').onclick=()=>openGacha('w');$('g2').onclick=()=>openGacha('c');$('zoob').onclick=()=>{drawZoo();sheet('zoo')};$('logb').onclick=()=>{drawLog();sheet('log')};
+$('g1').onclick=()=>openGacha('w');$('g2').onclick=()=>openGacha('c');$('g3').onclick=()=>openGacha('h');$('zoob').onclick=()=>{drawZoo();sheet('zoo')};$('logb').onclick=()=>{drawLog();sheet('log')};
 $('go').onclick=()=>S.play==='s'?startSolo():openRoom();
 
 function drawSet(){$('kk').innerHTML=LN.map((n,i)=>`<button data-v="${i}">${n}</button>`).join('');seg('kk',S.k);seg('mo',S.mode);
@@ -101,22 +101,47 @@ $('wlist').onclick=e=>{const b=e.target.closest('[data-w]');if(!b)return;const i
 
 let GK='w';const COST=10,BACK=5;
 function openGacha(k){GK=k;$('gm').innerHTML='';$('gsay').textContent='';drawGacha();sheet('gacha')}
-function drawGacha(){$('gt').textContent=GK==='w'?'必殺技ガチャ':'コスチュームガチャ';$('gc').innerHTML=`<i class="coin"></i>${COIN}まい`;const l=GK==='w'?WZ:COS,own=GK==='w'?WO:CO;
- $('gnote').textContent=`${RN[2]} ${RATE[2]}％　${RN[1]} ${RATE[1]}％　${RN[0]} ${RATE[0]}％。同じものが出ると合成され、そろうと進化します。いちばん上まで進化したものが出たら、コイン${BACK}まいになります。${GK==='c'?'コスチュームで強さは変わりません。':''}　集めた数 ${l.filter(x=>own[x.id]).length}／${l.length}`;
+function drawGacha(){$('gt').textContent={w:'必殺技ガチャ',c:'コスチュームガチャ',h:'キャラガチャ'}[GK];$('galc').hidden=GK!=='h';$('gc').innerHTML=`<i class="coin"></i>${COIN}まい`;const l=GK==='w'?WZ:COS,own=GK==='w'?WO:CO;
+ $('gnote').textContent=GK==='h'?`${[3,2,1,0].map(r=>`${CRN[r]} ${CRATE[r]}％`).join('　')}。同じキャラが出たら、2体、3体とたまります。余ったキャラは錬成に使えます。キャラで強さは変わりません。　集めた数 ${GCH.filter(c=>HO[c.id]).length}／${GCH.length}`:`${RN[2]} ${RATE[2]}％　${RN[1]} ${RATE[1]}％　${RN[0]} ${RATE[0]}％。同じものが出ると合成され、そろうと進化します。いちばん上まで進化したものが出たら、コイン${BACK}まいになります。${GK==='c'?'コスチュームで強さは変わりません。':''}　集めた数 ${l.filter(x=>own[x.id]).length}／${l.length}`;
  $('gp1').disabled=COIN<COST;$('gp10').disabled=COIN<COST*10}
-function roll(n){if(COIN<COST*n)return;COIN-=COST*n;const l=GK==='w'?WZ:COS,own=GK==='w'?WO:CO,res=[];for(let i=0;i<n;i++){const g=gain(own,drawOne(l));if(g.kind==='max')COIN+=BACK;res.push(g)}save();
+function roll(n){if(COIN<COST*n)return;COIN-=COST*n;if(GK==='h')return rollH(n);const l=GK==='w'?WZ:COS,own=GK==='w'?WO:CO,res=[];for(let i=0;i<n;i++){const g=gain(own,drawOne(l));if(g.kind==='max')COIN+=BACK;res.push(g)}save();
  const say=g=>({new:'はじめて！',up:'進化した！',dup:`合成。あと${g.left}まいで進化`,max:`コイン${BACK}まい`})[g.kind],best=Math.max(...res.map(g=>g.c.r));
  $('gm').innerHTML=res.map((g,i)=>`<div class="r${g.c.r}" style="animation-delay:${i*.12}s">${GK==='w'?wzCard(g.c,g.s):`<canvas width="260" height="260"></canvas>${esc(g.c.n)}${'＋'.repeat(g.s-1)}<br><small>${RN[g.c.r]}・${TN[g.c.t]}</small>`}<em>${say(g)}</em></div>`).join('');
  if(GK==='c')[...$('gm').querySelectorAll('canvas')].forEach((c,i)=>thumb(c,CH[S.ch],false,[{id:res[i].c.id,s:res[i].s}]));
  $('gsay').textContent=n===1?`「${res[0].c.n}」が出ました。`:`${res.filter(g=>g.kind==='new').length}しゅるいが はじめて、${res.filter(g=>g.kind==='up').length}回 進化しました。`;best===2?SE.win():best===1||res.some(g=>g.kind==='up')?SE.up():SE.full();drawGacha()}
+/** キャラガチャ。HO：{id:持っている数} */
+const addH=c=>{HO[c.id]=(HO[c.id]||0)+1;return{c,n:HO[c.id]}},hCard=(g,i,note)=>`<div class="r${g.c.r}" style="animation-delay:${i*.12}s"><canvas width="260" height="260"></canvas>${esc(g.c.n)}<br><small>${CRN[g.c.r]}・${esc(g.c.k)}</small><em>${note||(g.n===1?'はじめて！':g.n+'体目')}</em></div>`;
+function rollH(n){const res=Array.from({length:n},()=>addH(drawOne(GCH,CRATE)));save();$('gm').innerHTML=res.map((g,i)=>hCard(g,i)).join('');[...$('gm').querySelectorAll('canvas')].forEach((c,i)=>thumb(c,res[i].c));
+ const best=Math.max(...res.map(g=>g.c.r));$('gsay').textContent=n===1?`「${res[0].c.n}」が出ました。`:`${res.filter(g=>g.n===1).length}しゅるいが はじめて出ました。`;best>1?SE.win():best?SE.up():SE.full();drawGacha()}
+
+/* ===== 錬成 =====
+ * AR：もとにするレア度、PK：{id:えらんだ数}。どのキャラも1体は手もとに残す（余りだけを使う） */
+let AR=0,PK={};
+const spare=c=>Math.max(0,(HO[c.id]||0)-1),picked=()=>Object.values(PK).reduce((a,x)=>a+x,0);
+function openAlc(){PK={};$('am').innerHTML='';$('asay').textContent='';drawAlc();sheet('alc')}
+function drawAlc(){const a=ALC[AR],l=GCH.filter(c=>c.r===AR&&spare(c)),n=picked(),all=l.reduce((s,c)=>s+spare(c),0);
+ $('atab').innerHTML=ALC.map((x,i)=>`<button data-v="${i}">${CRN[i]}${x.n}体<br>→ ${CRN[i+1]} ${x.p}％</button>`).join('');seg('atab',AR);
+ $('anote').textContent=`余っている${CRN[AR]}のキャラを${a.n}体使うと、${a.p}％の確率で${CRN[AR+1]}のキャラが1体出ます。失敗したときは、使ったキャラのうち1体だけもどります。どのキャラも、最後の1体は使われません。`;
+ $('acnt').textContent=`えらんだ数 ${n}／${a.n}体（余り ${all}体）`;$('aauto').disabled=all<a.n||n>=a.n;$('aclr').disabled=!n;$('ago').disabled=n!==a.n;
+ $('alist').innerHTML=l.length?l.map(c=>`<button data-h="${c.id}" aria-pressed="${!!PK[c.id]}" ${n>=a.n||(PK[c.id]||0)>=spare(c)?'disabled':''}><canvas width="200" height="200"></canvas>${esc(c.n)}<small>余り ${spare(c)}体${PK[c.id]?`・${PK[c.id]}体えらんだ`:''}</small></button>`).join(''):`<p>余っている${CRN[AR]}のキャラは、まだいません。</p>`;
+ [...$('alist').querySelectorAll('canvas')].forEach((c,i)=>thumb(c,l[i]))}
+$('atab').onclick=e=>{const b=e.target.closest('button');if(b){AR=+b.dataset.v;PK={};$('am').innerHTML='';$('asay').textContent='';drawAlc()}};
+$('alist').onclick=e=>{const b=e.target.closest('[data-h]');if(!b||b.disabled)return;const id=b.dataset.h;PK[id]=(PK[id]||0)+1;SE.key();drawAlc()};
+$('aclr').onclick=()=>{PK={};drawAlc()};
+/** おまかせ：余りがいちばん多いキャラから1体ずつえらぶ */
+$('aauto').onclick=()=>{const l=GCH.filter(c=>c.r===AR),left=c=>spare(c)-(PK[c.id]||0);while(picked()<ALC[AR].n){const c=l.reduce((a,x)=>left(x)>left(a)?x:a);if(left(c)<1)break;PK[c.id]=(PK[c.id]||0)+1}SE.key();drawAlc()};
+$('ago').onclick=()=>{const a=ALC[AR],use=Object.keys(PK).flatMap(id=>Array(PK[id]).fill(id));if(use.length!==a.n||Object.keys(PK).some(id=>PK[id]>(HO[id]||0)-1))return;
+ for(const id of use)HO[id]--;const ok=Math.random()*100<a.p,bk=use[Math.floor(Math.random()*use.length)],g=addH(ok?drawOne(GCH.filter(c=>c.r===AR+1),[0,0,0,0].map((_,r)=>r===AR+1?100:0)):GCH.find(c=>c.id===bk));PK={};save();
+ $('am').innerHTML=hCard(g,0,ok?'':'1体もどってきた');thumb($('am').querySelector('canvas'),g.c);$('asay').textContent=ok?`せいこう！ ${CRN[AR+1]}の「${g.c.n}」が出ました。`:`しっぱい… 「${g.c.n}」が1体だけ もどってきました。`;ok?SE.win():SE.lose();drawAlc();$('asay').scrollIntoView({block:'nearest'})};
+$('galc').onclick=$('zalc').onclick=openAlc;
 $('gp1').onclick=()=>roll(1);$('gp10').onclick=()=>roll(10);
 
 let ZT='ch';
-function drawZoo(){thumb($('zcv'),CH[S.ch],false,wear());$('ztab').innerHTML=[['ch','なかま'],...Object.entries(TN)].map(([k,n])=>`<button data-v="${k}" style="flex:1 1 90px">${n}</button>`).join('');seg('ztab',ZT);
- if(ZT==='ch'){$('zlist').innerHTML=CH.map((c,i)=>`<button data-c="${i}" aria-pressed="${S.ch===i}" ${unlocked(i)?'':'disabled'}><canvas width="200" height="200"></canvas>${unlocked(i)?esc(c.n):'？？？'}<small>${unlocked(i)?esc(c.k):`あと けいけんち${c.xp-XP}`}</small></button>`).join('');[...$('zlist').querySelectorAll('canvas')].forEach((c,i)=>thumb(c,CH[i],!unlocked(i)))}
+function drawZoo(){thumb($('zcv'),CH[S.ch],false,wear());$('ztab').innerHTML=[['ch','なかま'],...Object.entries(TN)].map(([k,n])=>`<button data-v="${k}" style="flex:1 1 90px">${n}</button>`).join('');seg('ztab',ZT);$('zalc').hidden=ZT!=='ch';
+ if(ZT==='ch'){$('zlist').innerHTML=CH.map((c,i)=>`<button data-c="${i}" aria-pressed="${S.ch===i}" ${unlocked(i)?'':'disabled'}><canvas width="200" height="200"></canvas>${unlocked(i)?esc(c.n):'？？？'}<small>${c.id?`${CRN[c.r]}${HO[c.id]?`・${HO[c.id]}体`:'・ガチャ'}`:unlocked(i)?esc(c.k):`あと けいけんち${c.xp-XP}`}</small></button>`).join('');[...$('zlist').querySelectorAll('canvas')].forEach((c,i)=>thumb(c,CH[i],!unlocked(i)))}
  else{const l=COS.filter(c=>c.t===ZT);$('zlist').innerHTML=l.map(c=>{const o=CO[c.id];return`<button data-k="${c.id}" aria-pressed="${WEAR[ZT]===c.id}" ${o?'':'disabled'}><canvas width="200" height="200"></canvas>${o?esc(c.n)+'＋'.repeat(o.s-1):'？？？'}<small>${RN[c.r]}${o?'・'+progress(o,c.r):''}</small></button>`}).join('');[...$('zlist').querySelectorAll('canvas')].forEach((c,i)=>thumb(c,CH[S.ch],!CO[l[i].id],[{id:l[i].id,s:(CO[l[i].id]||{s:1}).s}]))}}
 $('ztab').onclick=e=>{const b=e.target.closest('button');if(b){ZT=b.dataset.v;drawZoo()}};
-$('zlist').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.c)S.ch=+b.dataset.c;else if(WEAR[ZT]===b.dataset.k)delete WEAR[ZT];else WEAR[ZT]=b.dataset.k;SE.full();save();drawZoo()};
+$('zlist').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.c){S.ch=+b.dataset.c;SE.full();save();thumb($('zcv'),CH[S.ch],false,wear());for(const x of $('zlist').children)x.setAttribute('aria-pressed',x===b);return}if(WEAR[ZT]===b.dataset.k)delete WEAR[ZT];else WEAR[ZT]=b.dataset.k;SE.full();save();drawZoo()};
 
 function drawLog(){const wk=week(),mx=Math.max(600,...wk.map(ptDay)),td=dkey(new Date());$('pts').innerHTML=tiles([['今日',ptText(ptDay(new Date()))],['今週（月曜から）',ptText(ptWeek())]]);
  $('ptw').innerHTML=wk.map((d,i)=>`<div><span>${'月火水木金土日'[i]}${dkey(d)===td?'（今日）':''}</span><div class="bar"><i style="width:${100*ptDay(d)/mx}%"></i></div><span>${ptText(ptDay(d))}</span></div>`).join('');
@@ -159,7 +184,7 @@ async function sendAll(){const rc=recOn();if(sending||!rc||!LOG.length&&ptLeft()
 
 /* ===== 他の端末にデータをうつす =====
  * 「パスキーを作る」をおしたときだけ、その時点のデータを受け取り口に7日間あずける。先生用コードと、部屋で使う端末の番号はうつさない */
-const MOVE=['set','xp','coin','wz','cos','eq','wear','sk','pace','af','stats','best','rec','log','sent','pt','pts','ptq'];let mvSure=false;
+const MOVE=['set','xp','coin','wz','cos','chr','eq','wear','sk','pace','af','stats','best','rec','log','sent','pt','pts','ptq'];let mvSure=false;
 $('mkb').onclick=async()=>{if(sending)return;const b=$('mkb'),m=$('mkm');b.disabled=true;$('mkv').hidden=true;m.textContent='作っています…';ptCut();save();
  const d={};for(const k of MOVE){const v=store.get(k,null);if(v!==null)d[k]=v}
  try{const r=await api({a:'pkc',d:JSON.stringify({g:'af',d})},45000);if(r.ok){$('mkv').textContent=r.k.slice(0,5)+' '+r.k.slice(5);$('mkv').hidden=false;m.textContent=`${md(r.u)}まで使えます。このあとこの端末で遊んだ分は、うつりません。`}else m.textContent=errText(r.err)}catch(e){m.textContent=errText(e)}b.disabled=false};
@@ -198,7 +223,7 @@ $('usv').onclick=async()=>{const t=tkey();if(!t||!ED)return;const c=ED;$('usv').
 const TH=['番号','プレイ時間（分）','今週（分）','試合','といた問題','自分でできた','正答率','できるようになった','平均の時間（秒）','最後に送った日','問題'];
 /* 見本や動作確認のために、この端末を全部そろったデータにする。先生用コードが通ったあとだけおせる。記録と、問題の難しさ・最速などの成績は変えない */
 let fullSure=false;$('tf').onclick=()=>{if(!TR.cur)return;if(!fullSure){fullSure=true;$('tf').textContent='もう一度おすと、この端末のデータが変わります（元に戻せません）';return}fullSure=false;
- XP=Math.max(XP,...CH.map(c=>c.xp));COIN=Math.max(COIN,9999);for(const w of WZ)WO[w.id]={s:3,c:0};for(const c of COS)CO[c.id]={s:3,c:0};save();drawHome();drawTea();$('tmsg').textContent='全部そろったデータにしました。「他の端末で開く」でパスキーを作ると、別の端末にもうつせます。'};
+ XP=Math.max(XP,...CH.filter(c=>!c.id).map(c=>c.xp));for(const c of GCH)HO[c.id]=Math.max(HO[c.id]||0,3);COIN=Math.max(COIN,9999);for(const w of WZ)WO[w.id]={s:3,c:0};for(const c of COS)CO[c.id]={s:3,c:0};save();drawHome();drawTea();$('tmsg').textContent='全部そろったデータにしました。「他の端末で開く」でパスキーを作ると、別の端末にもうつせます。'};
 function drawTea(){const c=TR.cur;drawUnits();$('tf').disabled=!c;if(!fullSure)$('tf').textContent='この端末を全部そろったデータにする';$('tc').textContent=c?c.k:'';$('tu').textContent=c?`${md(c.u*1000)}まで使えます。期間が終わると、この画面を開いたときに新しいコードに変わります。`:'先生用コードを入れて「読みこむ」をおすと、いまの学級コードが出ます。';seg('tper',PER);if(!sure)$('tm').textContent='新しい学級コードにする';
  $('ts').innerHTML=TR.cs.map(x=>`<option value="${esc(x.k)}"${x.k===TR.k?' selected':''}>${md(x.t*1000)}〜${md(x.u*1000)}（${esc(x.k)}）</option>`).join('')||'<option value="">--</option>';
  const l=tsum();$('tt').innerHTML=l.length?`<tr>${TH.map(h=>`<th>${h}</th>`).join('')}</tr>`+l.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join(''):'';$('tcsv').disabled=!l.length}
@@ -444,5 +469,5 @@ function draw(dt){g.save();if(shake>0){if(!calm)g.translate((Math.random()-.5)*1
   G.fx=G.fx.filter(f=>(f.t+=dt)<1);for(const f of G.fx){g.save();g.globalAlpha=1-f.t;g.font=`400 ${Math.max(24,H*.07)}px "Dela Gothic One",sans-serif`;g.textAlign='center';g.lineWidth=7;g.strokeStyle=INK;g.fillStyle=f.c;g.strokeText(f.v,f.x,f.y-f.t*50);g.fillText(f.v,f.x,f.y-f.t*50);g.restore()}}
  parts=parts.filter(p=>(p.l-=dt)>0);for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=600*dt;g.save();g.translate(p.x,p.y);g.rotate(p.a+T*5);g.globalAlpha=Math.min(1,p.l*3);g.fillStyle=p.c;g.fillRect(-p.r/2,-p.r/2,p.r,p.r*.7);g.restore()}g.restore()}
 
-if(!unlocked(S.ch))S.ch=0;EQ=EQ.filter(id=>WO[id]);if(EQ.length<2)EQ=['a0','h0'];
+if(!CH[S.ch]||!unlocked(S.ch))S.ch=0;EQ=EQ.filter(id=>WO[id]);if(EQ.length<2)EQ=['a0','h0'];
 page('home');const route=()=>{if(location.hash==='#sensei'&&!G)openTea()};route();addEventListener('hashchange',route);requestAnimationFrame(frame);
